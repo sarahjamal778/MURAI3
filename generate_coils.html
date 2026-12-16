@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>MRI Coils Snapshot Generator</title>
+    <script src="lib/three.min.js"></script>
+    <script src="js/coils.js"></script>
+</head>
+<body style="background: #0f172a; color: #fff; font-family: sans-serif;">
+    <h2>Generating 3D Coil Snapshots...</h2>
+    <div id="status">Initializing...</div>
+    <div id="preview-grid" style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px;"></div>
+    <div id="coil-data" style="display: none;"></div>
+
+    <script>
+    window.addEventListener('DOMContentLoaded', () => {
+        const statusEl = document.getElementById('status');
+        const previewGrid = document.getElementById('preview-grid');
+        const outputEl = document.getElementById('coil-data');
+
+        const width = 512;
+        const height = 384;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1e293b); // Slate dark studio background
+
+        const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+        renderer.setSize(width, height);
+        renderer.setPixelRatio(1);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        // Lighting
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0x64748b, 0.85);
+        hemiLight.position.set(0, 10, 0);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
+        dirLight.position.set(4, 7, 5);
+        scene.add(dirLight);
+
+        const fillLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+        fillLight.position.set(-5, 3, -3);
+        scene.add(fillLight);
+
+        const coilsToRender = [
+            { id: 'head_matrix', name: 'Head & Neck Phased Array', camPos: [1.8, 1.4, 2.0], target: [0, 0.35, 0] },
+            { id: 'knee_coil', name: 'Smart Fit Knee Coil', camPos: [1.6, 1.3, 1.8], target: [0, 0.38, 0] },
+            { id: 'body_array', name: 'Anterior Body / Spine Array', camPos: [1.7, 1.5, 1.9], target: [0, 0.28, 0] },
+            { id: 'shoulder_coil', name: 'Shoulder Phased Array', camPos: [1.5, 1.4, 1.7], target: [0, 0.35, 0] },
+            { id: 'ankle_coil', name: 'Foot & Ankle Chimney Coil', camPos: [1.7, 1.4, 1.9], target: [0, 0.38, 0] },
+            { id: 'wrist_coil', name: 'Carpal Wrist Clamshell', camPos: [1.5, 1.3, 1.7], target: [0, 0.32, 0] },
+            { id: 'elbow_coil', name: 'Flex Elbow & Extremity Coil', camPos: [1.6, 1.4, 1.8], target: [0, 0.32, 0] }
+        ];
+
+        const results = {};
+        let currentCoilMesh = null;
+
+        coilsToRender.forEach((item, idx) => {
+            if (currentCoilMesh) {
+                scene.remove(currentCoilMesh);
+            }
+
+            currentCoilMesh = window.MRICoilFactory.createCoil(item.id);
+            scene.add(currentCoilMesh);
+
+            // Position Camera & LookAt
+            camera.position.set(...item.camPos);
+            camera.lookAt(...item.target);
+
+            renderer.render(scene, camera);
+            const dataUrl = renderer.domElement.toDataURL('image/png');
+            results[item.id] = dataUrl;
+
+            // Preview thumbnail
+            const card = document.createElement('div');
+            card.style.background = '#334155';
+            card.style.padding = '8px';
+            card.style.borderRadius = '8px';
+            card.style.textAlign = 'center';
+
+            const img = document.createElement('img');
+            img.src = dataUrl;
+            img.style.width = '160px';
+            img.style.borderRadius = '4px';
+
+            const label = document.createElement('div');
+            label.textContent = item.name;
+            label.style.fontSize = '12px';
+            label.style.marginTop = '4px';
+
+            card.appendChild(img);
+            card.appendChild(label);
+            previewGrid.appendChild(card);
+        });
+
+        // Store result in DOM for extraction
+        outputEl.textContent = JSON.stringify(results);
+        statusEl.textContent = 'All 7 coil images rendered successfully!';
+        window.__COILS_READY__ = true;
+    });
+    </script>
+</body>
+</html>

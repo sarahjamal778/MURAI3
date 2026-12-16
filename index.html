@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="MURAI — Magnetic Resonance Imaging (MRI) User Realistic AI Interaction. Interactive 3D MRI Radiography Simulation App for patient interview, MRI safety screening, Zone II metal clearance, RF coil selection, and laser centering.">
+    <title>MURAI — Magnetic Resonance Imaging (MRI) User Realistic AI Interaction</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <!-- 3D WebGL Canvas -->
+    <canvas id="webgl-canvas"></canvas>
+
+    <!-- UI Overlay HUD -->
+    <div id="ui-overlay">
+
+        <!-- Top Navigation & Stage Stepper -->
+        <header class="top-navbar glass-panel">
+            <div class="brand-section">
+                <div class="brand-logo">🧲</div>
+                <div>
+                    <h1 class="brand-title">MURAI</h1>
+                    <div class="brand-subtitle">Magnetic Resonance Imaging (MRI) User Realistic AI Interaction</div>
+                </div>
+            </div>
+
+            <!-- Clinical Case Selector -->
+            <div class="case-selector-box">
+                <label for="case-select">CASE:</label>
+                <select id="case-select" class="case-dropdown">
+                    <option value="case1_brain">Case 1: MRI Brain — Siti Nur Amirah (67F • Urgent)</option>
+                    <option value="case2_shoulder">Case 2: MRI Shoulder — Aisha Binti Rahman (36F • Contrast)</option>
+                    <option value="case3_elbow">Case 3: MRI Elbow — Ethan Tan Jun Hao (24M)</option>
+                    <option value="case4_wrist">Case 4: MRI Wrist — Mei Ling Wong (31F)</option>
+                    <option value="case5_tspine">Case 5: MRI Thoracic Spine — Farah Nadia (47F • Urgent • Contrast)</option>
+                    <option value="case6_lspine">Case 6: MRI Lumbar Spine — Mohammad Rizwan (46M • Urgent)</option>
+                    <option value="case7_knee">Case 7: MRI Knee — Adam Bin Danial (12M • Paediatric)</option>
+                    <option value="case8_ankle">Case 8: MRI Ankle — Margaret Lee Mei Chen (72F)</option>
+                    <option value="case9_paed_brain">Case 9: MRI Brain — Nur Alya Sofea (5F • Paediatric • Contrast)</option>
+                </select>
+            </div>
+
+            <!-- 3 Stages Stepper -->
+            <nav class="stage-stepper" aria-label="Simulation Stages">
+                <div id="stage-step-1" class="step-item active">
+                    <span class="step-num">1</span>
+                    <span>Appointment Room</span>
+                </div>
+                <span class="step-arrow">➔</span>
+                <div id="stage-step-2" class="step-item">
+                    <span class="step-num">2</span>
+                    <span>MRI Zone II Screening</span>
+                </div>
+                <span class="step-arrow">➔</span>
+                <div id="stage-step-3" class="step-item">
+                    <span class="step-num">3</span>
+                    <span>MRI Magnet Room</span>
+                </div>
+            </nav>
+
+            <!-- Quick Actions, Master Timer & Student Status -->
+            <div class="top-actions">
+                <!-- Master Countdown Timer & Session ID Badge -->
+                <div id="master-session-timer" class="session-timer-badge" title="Master Clinical Session Countdown">
+                    <span class="timer-icon">⏱️</span>
+                    <span id="session-timer-display" class="timer-display">10:00</span>
+                    <span id="session-id-tag" class="session-id-tag">MURAI-INIT</span>
+                </div>
+
+                <div id="nav-student-profile" class="student-profile-badge">
+                    <span class="student-avatar-icon">👨‍⚕️</span>
+                    <div class="student-info-col">
+                        <span id="nav-student-name" class="nav-student-name">Student Radiographer</span>
+                        <span id="nav-student-matric" class="nav-student-matric">ID: --</span>
+                    </div>
+                    <button id="btn-open-portal" class="btn-portal-shortcut" title="Open Student Assessment Portal & History">
+                        📋 Portal & History
+                    </button>
+                </div>
+                <button id="btn-help" class="nav-icon-btn" title="Controls & Help">ℹ️</button>
+            </div>
+        </header>
+
+        <!-- Floating Status Notice Banner -->
+        <div id="status-banner" class="status-banner banner-info hidden"></div>
+
+        <!-- Supervisor Agent Adaptive Guidance Notification Banner -->
+        <div id="supervisor-guidance-banner" class="supervisor-guidance-banner hidden">
+            <div class="guidance-icon-col">💡</div>
+            <div class="guidance-content-col">
+                <div class="guidance-header">
+                    <span class="guidance-badge">SUPERVISOR ADAPTIVE GUIDANCE</span>
+                    <span id="guidance-stage-tag" class="guidance-stage-tag">Stage 1</span>
+                </div>
+                <p id="guidance-text" class="guidance-text">Clinical Tip: Screen thoroughly for implants and metallic history.</p>
+            </div>
+            <button id="btn-dismiss-guidance" class="btn-dismiss-guidance" title="Dismiss hint">&times;</button>
+        </div>
+
+        <!-- Main Workspace HUD Area -->
+        <main class="main-hud-area">
+
+            <!-- Left Panel: MRI Safety Screening & Clinical Notes HUD -->
+            <section class="left-panel glass-panel" aria-labelledby="hud-stage-badge">
+                <div class="panel-header">
+                    <div>
+                        <div id="hud-stage-badge" class="panel-badge">Stage 1 of 3</div>
+                        <h2 id="hud-case-title" class="panel-title">MRI Brain Examination</h2>
+                        <div id="hud-case-subtitle" class="card-sub">John Miller, 42M</div>
+                    </div>
+                </div>
+
+                <div id="hud-stage-desc" class="panel-instruction">
+                    Conduct a comprehensive pre-examination clinical interview and safety assessment with the patient. Elicit all relevant clinical history, contraindications, and implants using voice or typing.
+                </div>
+
+                <!-- Patient Persona Dynamic Emotional State & Sentiment Monitor -->
+                <div id="patient-emotion-widget" class="patient-emotion-widget">
+                    <div class="emotion-widget-header">
+                        <span class="emotion-widget-label">PATIENT SENTIMENT</span>
+                        <span id="patient-sentiment-badge" class="patient-sentiment-badge sentiment-calm">😊 Calm & Cooperative</span>
+                    </div>
+                    <div class="emotion-bars-grid">
+                        <div class="emotion-bar-item" title="Patient Anxiety Level">
+                            <span class="bar-lbl">Anxiety</span>
+                            <div class="bar-track"><div id="patient-anxiety-bar" class="bar-fill fill-anxiety" style="width: 55%;"></div></div>
+                        </div>
+                        <div class="emotion-bar-item" title="Patient Trust in Radiographer">
+                            <span class="bar-lbl">Trust</span>
+                            <div class="bar-track"><div id="patient-trust-bar" class="bar-fill fill-trust" style="width: 70%;"></div></div>
+                        </div>
+                        <div class="emotion-bar-item" title="Patient Willingness to Cooperate">
+                            <span class="bar-lbl">Cooperation</span>
+                            <div class="bar-track"><div id="patient-cooperation-bar" class="bar-fill fill-coop" style="width: 85%;"></div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Clinical Screening Notes & Disclosed Findings (Tracked silently in background for Evaluation Report; hidden from HUD) -->
+                <div class="findings-header hidden" aria-hidden="true">
+                    <span class="findings-title">📋 Disclosed Findings & Notes</span>
+                    <span id="findings-count-badge" class="findings-count-badge">0 Logged</span>
+                </div>
+
+                <!-- Dynamic Disclosed Findings Log Container (Hidden from HUD, preserved for silent tracking) -->
+                <div id="checklist-items-container" class="checklist-scroll hidden" aria-hidden="true">
+                    <!-- Populated silently via stageManager.js -->
+                </div>
+
+                <!-- Stage 1 Official Adult MRI Safety Screening Checklist Trigger (Visible in Stage 1 only) -->
+                <div id="stage1-screening-form-bar" class="stage1-screening-bar">
+                    <button id="btn-open-screening-form" type="button" class="btn-screening-form pulse-glow">
+                        <span class="sf-btn-left">
+                            <span>📋</span>
+                            <span>MRI Safety Screening Form</span>
+                        </span>
+                        <span id="screening-form-badge" class="sf-progress-badge">0 / 16</span>
+                    </button>
+                    <div class="sf-helper-hint">Interview patient &amp; complete Screening Form before advancing.</div>
+                </div>
+
+                <div class="panel-footer">
+                    <button id="btn-next-stage" class="btn-advance btn-disabled">
+                        <span>Interview Patient to Advance</span>
+                        <span>➔</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Right Panel: Stage 3 MRI Magnet Room Interactive Controls (Pop-Quiz Style Steps) -->
+            <section id="stage3-controls-panel" class="right-panel glass-panel hidden">
+                <div class="panel-header">
+                    <div>
+                        <div class="panel-badge">Zone IV • Magnet Room</div>
+                        <h2 class="panel-title">🧲 MRI Protocol Steps</h2>
+                    </div>
+                </div>
+
+                <!-- Protocol Sequential Step Indicators -->
+                <div class="protocol-steps-tracker">
+                    <div id="step-pill-1" class="step-pill active">
+                        <span class="step-pill-num">1</span>
+                        <span class="step-pill-txt">Positioning</span>
+                    </div>
+                    <div class="step-pill-connector"></div>
+                    <div id="step-pill-2" class="step-pill locked">
+                        <span class="step-pill-num">2</span>
+                        <span class="step-pill-txt">Coil</span>
+                    </div>
+                    <div class="step-pill-connector"></div>
+                    <div id="step-pill-3" class="step-pill locked">
+                        <span class="step-pill-num">3</span>
+                        <span class="step-pill-txt">Laser</span>
+                    </div>
+                </div>
+
+                <!-- STEP 1: Patient Positioning Pop-Quiz Card -->
+                <div class="protocol-step-card" id="step-card-positioning">
+                    <div class="step-card-header">
+                        <span class="step-badge-num">Step 1</span>
+                        <span class="step-card-title">Patient Positioning</span>
+                        <span id="step-status-positioning" class="step-status-tag tag-pending">Pending Quiz</span>
+                    </div>
+                    <p class="step-card-desc">Identify the protocol-compliant patient posture and gantry entry orientation.</p>
+                    <button id="btn-open-positioning-quiz" class="btn-step-action pulse-glow">
+                        <span>🛏️ Select Patient Position</span> ➔
+                    </button>
+                    <!-- Essential Patient Safety Accessories -->
+                    <div class="safety-accessories-box">
+                        <div class="section-sublabel">🛡️ Patient Safety Accessories:</div>
+                        <div class="safety-tools-grid">
+                            <button id="btn-hearing-protection" class="subtool-btn btn-flicker-alert" title="Click to open pop-quiz and select MRI-safe hearing protection">🎧 Select Hearing Protection</button>
+                            <button id="btn-squeeze-ball" class="subtool-btn" title="Hand patient the emergency call bulb">🔴 Squeeze Bulb</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- STEP 2: MRI RF Coil Selection Pop-Quiz Card -->
+                <div class="protocol-step-card step-card-locked" id="step-card-coil">
+                    <div class="step-card-header">
+                        <span class="step-badge-num">Step 2</span>
+                        <span class="step-card-title">MRI RF Coil Selection</span>
+                        <span id="step-status-coil" class="step-status-tag tag-locked">Locked</span>
+                    </div>
+                    <p class="step-card-desc">Select the dedicated RF receiver coil required for this examination protocol.</p>
+                    <button id="btn-open-coil-quiz" class="btn-step-action btn-disabled">
+                        <span>🧲 Select MRI Coil</span> ➔
+                    </button>
+                    <!-- Active Coil Articulations & Actions -->
+                    <div id="coil-actions-panel" class="coil-actions-box hidden">
+                        <div class="section-sublabel">⚡ Coil Adjustments:</div>
+                        <div id="coil-action-buttons-container" class="coil-actions-grid"></div>
+                    </div>
+                </div>
+
+                <!-- STEP 3: Laser Centering & Landmarking Pop-Quiz Card -->
+                <div class="protocol-step-card step-card-locked" id="step-card-laser">
+                    <div class="step-card-header">
+                        <span class="step-badge-num">Step 3</span>
+                        <span class="step-card-title">Laser Alignment &amp; Centering</span>
+                        <span id="step-status-laser" class="step-status-tag tag-locked">Locked</span>
+                    </div>
+                    <p class="step-card-desc">Select the clinically correct anatomical laser centering landmark from the positioning images.</p>
+                    <div class="centering-target-info">
+                        Laser Landmark: <strong id="centering-landmark-label" class="landmark-name">Pending Selection</strong>
+                    </div>
+                    <button id="btn-open-laser-quiz" class="btn-step-action btn-disabled" disabled>
+                        <span>🔦 Select Laser Landmark</span> ➔
+                    </button>
+                    <div id="centering-status" class="status-unaligned">⚠️ Complete Step 1 &amp; 2 first</div>
+                </div>
+
+                <!-- Final Scan Initiation -->
+                <button id="btn-confirm-scan" class="btn-scan btn-disabled" disabled>
+                    🎯 Advance to Isocenter & Scan
+                </button>
+            </section>
+        </main>
+
+        <!-- Center Proximity Prompt (Roblox style) -->
+        <div id="interaction-prompt" class="center-prompt hidden">
+            <span class="prompt-key">E</span>
+            <span id="prompt-label" class="prompt-text">Press [E] or Speak to Interview Patient</span>
+        </div>
+
+        <!-- Patient Voice Subtitle Caption Box -->
+        <div id="subtitle-box" class="subtitle-box glass-panel hidden">
+            <div id="subtitle-speaker" class="subtitle-speaker">Patient: John Miller</div>
+            <div id="subtitle-text" class="subtitle-text">"No, I never had any pacemaker or defibrillator placed in my chest."</div>
+        </div>
+
+        <!-- Bottom Student Interaction HUD (Voice-to-Text & Type Options) -->
+        <footer class="bottom-voice-hud glass-panel">
+            <!-- Mode Switcher Tabs -->
+            <div class="interaction-mode-row">
+                <div class="interaction-mode-tabs" role="tablist">
+                    <button id="tab-voice-mode" class="interaction-mode-tab active" role="tab" aria-selected="true">
+                        🎙️ Voice to Text
+                    </button>
+                    <button id="tab-type-mode" class="interaction-mode-tab" role="tab" aria-selected="false">
+                        ⌨️ Type Question
+                    </button>
+                </div>
+                <div class="interaction-mode-hint" id="interaction-mode-hint">
+                    Speak into your microphone to interview the patient
+                </div>
+            </div>
+
+            <!-- Voice-to-Text Mode Container -->
+            <div id="voice-mode-container" class="voice-control-row">
+                <!-- Push to Talk Mic Button -->
+                <button id="btn-mic-toggle" class="btn-mic" title="Click to start speech recognition">
+                    🎙️
+                </button>
+
+                <!-- Real-time Speech Transcription -->
+                <div class="transcript-display">
+                    <div>
+                        <div id="mic-status-label" class="mic-status-label">Click Microphone or Hold to Speak (Voice Recognition Active)</div>
+                        <div id="live-transcript-text" class="transcript-content">
+                            <span class="speaker-tag">Assistant:</span> Walk to the patient and ask safety questions with your voice.
+                        </div>
+                    </div>
+                    <!-- Audio Wave Visualizer Bars -->
+                    <div id="speech-wave-indicator" class="sound-wave hidden">
+                        <span></span><span></span><span></span><span></span><span></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Type Question Mode Container -->
+            <div id="type-mode-container" class="type-control-row hidden">
+                <div class="type-input-wrapper">
+                    <input type="text" id="student-text-input" class="student-text-input" placeholder="Type your clinical question to the patient... (e.g. 'Do you have any pacemaker or past surgeries?')" autocomplete="off">
+                    <button id="btn-dictate-input" class="btn-dictate-input" title="Dictate speech into this text box">🎙️ Dictate</button>
+                </div>
+                <button id="btn-send-text" class="btn-send-question">
+                    <span>Ask Patient</span> ➔
+                </button>
+            </div>
+
+            <!-- Clinical Interaction Guidance Hint (Replaces spoon-fed cheat chips) -->
+            <div class="clinical-input-guidance">
+                <span class="guidance-icon">💡</span>
+                <span class="guidance-text">Formulate questions from clinical knowledge. Ask the patient about medical history, implants, foreign bodies, or personal items using voice or typing.</span>
+                <div id="quick-prompt-chips" class="hidden"></div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Stage 1 Official Adult MRI Patient Safety Screening Checklist Modal (English Translation of UKM/PPUKM Form) -->
+    <div id="modal-screening-form" class="modal-backdrop hidden">
+        <div class="modal-card glass-panel screening-form-modal-card">
+            <div class="modal-header sf-modal-header">
+                <div>
+                    <div class="panel-badge">Stage 1 • Appointment Room • Department of Radiology</div>
+                    <h2 class="modal-title">📋 Adult MRI Patient Safety Screening Checklist</h2>
+                    <div class="card-sub">Pre-Examination MRI Safety Screening Form (English Version)</div>
+                </div>
+                <button id="btn-close-screening-form" class="btn-close" title="Close">&times;</button>
+            </div>
+
+            <div class="sf-scroll-body">
+                <!-- Patient Information Box -->
+                <div class="sf-patient-info-grid">
+                    <div class="sf-info-cell">
+                        <span class="sf-info-lbl">Patient Name</span>
+                        <strong id="sf-patient-name">John Miller</strong>
+                    </div>
+                    <div class="sf-info-cell">
+                        <span class="sf-info-lbl">MRN</span>
+                        <strong id="sf-patient-mrn">MRN-204819</strong>
+                    </div>
+                    <div class="sf-info-cell">
+                        <span class="sf-info-lbl">Age / Gender</span>
+                        <strong id="sf-patient-age">42 / Male</strong>
+                    </div>
+                    <div class="sf-info-cell">
+                        <span class="sf-info-lbl">Ward / Clinic</span>
+                        <strong id="sf-patient-ward">ENT Outpatient Clinic</strong>
+                    </div>
+                    <div class="sf-info-cell sf-info-wide">
+                        <span class="sf-info-lbl">Requested Examination</span>
+                        <strong id="sf-patient-exam">MRI Brain (Head Examination)</strong>
+                    </div>
+                </div>
+
+                <!-- Patient Measurements: Weight & Height (SAR & Contrast Dosing) -->
+                <div class="sf-section-card">
+                    <div class="sf-section-title">
+                        <span>Patient Measurements (Weight &amp; Height)</span>
+                        <span class="sf-section-sub">Required for SAR &amp; contrast dosing</span>
+                    </div>
+
+                    <div class="sf-renal-row">
+                        <div class="sf-renal-q">
+                            <strong>Weight (kg)</strong>
+                        </div>
+                        <div class="sf-renal-controls">
+                            <input type="text" id="sf-weight-input" class="sf-text-input" placeholder="e.g., 61 kg">
+                            <label class="sf-check-pill">
+                                <input type="checkbox" id="sf-weight-verified">
+                                <span>Verified</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="sf-renal-row">
+                        <div class="sf-renal-q">
+                            <strong>Height (cm)</strong>
+                        </div>
+                        <div class="sf-renal-controls">
+                            <input type="text" id="sf-height-input" class="sf-text-input" placeholder="e.g., 159 cm">
+                            <label class="sf-check-pill">
+                                <input type="checkbox" id="sf-height-verified">
+                                <span>Verified</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section A: Items 1-12 Mandatory Screening Questions -->
+                <div class="sf-section-card">
+                    <div class="sf-section-title">
+                        <span>Does the patient have any of the following?</span>
+                        <span class="sf-section-sub">Tick (Yes / No) based on your Stage 1 patient interview</span>
+                    </div>
+
+                    <table class="sf-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 34px;">#</th>
+                                <th>MRI Safety Screening Item</th>
+                                <th style="width: 68px; text-align: center;">Yes</th>
+                                <th style="width: 68px; text-align: center;">No</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sf-items-tbody">
+                            <!-- Populated dynamically via StageManager.renderScreeningForm() -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Section B: Items 13-14 Renal Clearance & Haemodialysis -->
+                <div class="sf-section-card" id="sf-renal-section">
+                    <div class="sf-section-title sf-renal-header">
+                        <span>Renal Function &amp; Contrast Safety Clearance (Items 13–14)</span>
+                        <button type="button" id="btn-sf-renal-na" class="btn-sf-na hidden" title="Mark Renal Function & Contrast Clearance as Not Applicable for non-contrast examinations">⊘ Not Applicable</button>
+                    </div>
+
+                    <div id="sf-renal-fields-wrap" class="sf-renal-fields-wrap">
+                        <div class="sf-renal-row">
+                            <div class="sf-renal-q">
+                                <strong>13. Serum Creatinine / eGFR Level</strong>
+                            </div>
+                            <div class="sf-renal-controls">
+                                <button type="button" id="btn-sf-view-blood-test" class="btn-blood-test-mini hidden" title="View Doctor's Renal Profile / eGFR Blood Test Report">🧪 View Blood Test</button>
+                                <input type="text" id="sf-egfr-input" class="sf-text-input" placeholder="e.g., > 90 mL/min or Non-contrast">
+                                <label class="sf-check-pill">
+                                    <input type="checkbox" id="sf-egfr-verified">
+                                    <span>Verified</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="sf-renal-row sf-dialysis-row">
+                            <div class="sf-renal-q">
+                                <strong>14. Is the patient an end-stage renal failure patient on haemodialysis?</strong>
+                            </div>
+                            <div class="sf-yesno-group">
+                                <label class="sf-radio-pill sf-radio-yes">
+                                    <input type="radio" name="sf-q-haemodialysis" value="yes">
+                                    <span>Yes</span>
+                                </label>
+                                <label class="sf-radio-pill sf-radio-no">
+                                    <input type="radio" name="sf-q-haemodialysis" value="no">
+                                    <span>No</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-actions sf-modal-footer">
+                <div class="sf-footer-status">
+                    Completed: <strong id="sf-modal-progress">0 / 16 items</strong>
+                </div>
+                <div class="sf-footer-btns">
+                    <button id="btn-cancel-screening-form" type="button" class="btn-secondary">Close</button>
+                    <button id="btn-save-screening-form" type="button" class="btn-primary pulse-glow">✅ Save Screening Form</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Doctor's Laboratory Blood Test Result Pop-Up Modal (eGFR / Renal Profile for Contrast Cases) -->
+    <div id="modal-blood-test" class="modal-backdrop hidden">
+        <div class="modal-card glass-panel blood-test-modal-card">
+            <div class="modal-header bt-header">
+                <div>
+                    <div class="panel-badge bt-badge">🧪 Hospital Canselor Tuanku Muhriz (UKM) • Chemical Pathology</div>
+                    <h2 class="modal-title">📄 Renal Profile &amp; eGFR Blood Test Result</h2>
+                    <div class="card-sub" id="bt-ordered-by">Requested by: Attending Specialist</div>
+                </div>
+                <button id="btn-close-blood-test" class="btn-close" title="Close">&times;</button>
+            </div>
+
+            <div class="bt-patient-banner">
+                <div><span>Patient:</span> <strong id="bt-patient-name">--</strong></div>
+                <div><span>MRN:</span> <strong id="bt-patient-mrn">--</strong></div>
+                <div><span>Age / Gender:</span> <strong id="bt-patient-age">--</strong></div>
+                <div><span>Lab Ref:</span> <strong id="bt-lab-ref">--</strong></div>
+                <div><span>Collected:</span> <strong id="bt-collected">--</strong></div>
+                <div><span>Protocol:</span> <strong id="bt-exam-title">--</strong></div>
+            </div>
+
+            <table class="bt-results-table">
+                <thead>
+                    <tr>
+                        <th>Biochemistry Parameter</th>
+                        <th>Result</th>
+                        <th>Reference Range</th>
+                        <th>Flag</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Serum Creatinine</strong></td>
+                        <td id="bt-creatinine" class="bt-val-highlight">--</td>
+                        <td id="bt-creatinine-ref">--</td>
+                        <td><span class="bt-flag-normal">NORMAL</span></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Blood Urea</strong></td>
+                        <td id="bt-urea">--</td>
+                        <td id="bt-urea-ref">--</td>
+                        <td><span class="bt-flag-normal">NORMAL</span></td>
+                    </tr>
+                    <tr class="bt-egfr-row">
+                        <td>
+                            <strong>Estimated GFR (eGFR)</strong>
+                            <div class="bt-formula-sub" id="bt-egfr-formula">CKD-EPI / MDRD Formula</div>
+                        </td>
+                        <td id="bt-egfr" class="bt-egfr-value">--</td>
+                        <td>&ge; 60 mL/min/1.73m&sup2;</td>
+                        <td><span class="bt-flag-cleared">CLEARED</span></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="bt-status-box">
+                <div class="bt-status-pill" id="bt-status-label">✅ NORMAL — CLEARED FOR GADOLINIUM CONTRAST</div>
+                <p class="bt-clinical-note" id="bt-clinical-note">--</p>
+            </div>
+
+            <div class="modal-actions bt-footer">
+                <button id="btn-bt-record-egfr" type="button" class="btn-primary pulse-glow">✅ Acknowledge &amp; Record eGFR in Screening Form</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stage 3 Pop-Quiz 1: Patient Positioning Modal -->
+    <div id="modal-positioning-quiz" class="modal-backdrop hidden">
+        <div class="modal-card glass-panel quiz-modal-card">
+            <div class="modal-header">
+                <div>
+                    <div class="panel-badge">MRI Protocol • Step 1 Pop-Quiz</div>
+                    <h2 class="modal-title">🛏️ Select Patient Positioning Protocol</h2>
+                    <div class="card-sub" id="positioning-quiz-case-sub">Case Protocol: MRI Brain (Acoustic Neuroma)</div>
+                </div>
+                <button id="btn-close-positioning-quiz" class="btn-close" title="Close">&times;</button>
+            </div>
+
+            <div class="quiz-question-prompt">
+                <span class="quiz-prompt-badge">CLINICAL CHALLENGE</span>
+                <span class="quiz-prompt-text">
+                    Following standard clinical MRI protocols for <strong id="positioning-quiz-target-region">this examination</strong>, determine the correct patient posture and table entry orientation:
+                </span>
+            </div>
+
+            <!-- 4 Visual Patient Positioning Cards Grid -->
+            <div class="positioning-quiz-grid" id="positioning-quiz-grid">
+                <!-- Dynamically populated via StageManager.renderPositioningQuiz() -->
+            </div>
+
+            <!-- Pedagogical Feedback Banner -->
+            <div id="positioning-quiz-feedback" class="quiz-feedback-box hidden">
+                <div class="quiz-feedback-icon" id="positioning-feedback-icon">💡</div>
+                <div class="quiz-feedback-content">
+                    <div class="quiz-feedback-title" id="positioning-feedback-title">Select an option above</div>
+                    <div class="quiz-feedback-text" id="positioning-feedback-text">Review the orientation relative to the gantry bore.</div>
+                </div>
+            </div>
+
+            <div class="modal-actions quiz-modal-actions">
+                <button id="btn-cancel-positioning-quiz" class="btn-secondary">Cancel</button>
+                <button id="btn-confirm-positioning" class="btn-primary btn-disabled" disabled>Apply Positioning to Patient ➔</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stage 3 Pop-Quiz 1B: Patient Safety Accessories (Hearing Protection) Modal -->
+    <div id="modal-hearing-quiz" class="modal-backdrop hidden">
+        <div class="modal-card glass-panel quiz-modal-card">
+            <div class="modal-header">
+                <div>
+                    <div class="panel-badge">MRI Protocol • Step 1 Safety Accessories Quiz</div>
+                    <h2 class="modal-title">🎧 Select Patient Hearing Protection</h2>
+                    <div class="card-sub" id="hearing-quiz-case-sub">Case Protocol: MRI Brain (Acoustic Neuroma)</div>
+                </div>
+                <button id="btn-close-hearing-quiz" class="btn-close" title="Close">&times;</button>
+            </div>
+
+            <div class="quiz-question-prompt">
+                <span class="quiz-prompt-badge">SAFETY CHALLENGE</span>
+                <span class="quiz-prompt-text">
+                    3.0T MRI gradient coils produce loud acoustic noise exceeding <strong>100 dB</strong>. Inspect the equipment images carefully and select the clinically safe <strong>headphone &amp; earplug set</strong> for the patient:
+                </span>
+            </div>
+
+            <!-- 4 Visual Hearing Protection Options Grid -->
+            <div class="hearing-quiz-grid" id="hearing-quiz-grid">
+                <!-- Dynamically populated via StageManager.renderHearingQuiz() -->
+            </div>
+
+            <!-- Neutral Single-Choice Selection Indicator -->
+            <div id="hearing-quiz-feedback" class="quiz-feedback-box hidden">
+                <div class="quiz-feedback-icon" id="hearing-feedback-icon">🎧</div>
+                <div class="quiz-feedback-content">
+                    <div class="quiz-feedback-title" id="hearing-feedback-title">Select an option above</div>
+                    <div class="quiz-feedback-text" id="hearing-feedback-text">Inspect each headphone and earplug pair carefully before confirming.</div>
+                </div>
+            </div>
+
+            <div class="modal-actions quiz-modal-actions">
+                <button id="btn-cancel-hearing-quiz" class="btn-secondary">Cancel</button>
+                <button id="btn-confirm-hearing" class="btn-primary btn-disabled" disabled>Fit Hearing Protection on Patient ➔</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stage 3 Pop-Quiz 2: MRI RF Coil Selection Modal -->
+    <div id="modal-coil-quiz" class="modal-backdrop hidden">
+        <div class="modal-card glass-panel quiz-modal-card quiz-coil-modal-card">
+            <div class="modal-header">
+                <div>
+                    <div class="panel-badge">MRI Protocol • Step 2 Pop-Quiz</div>
+                    <h2 class="modal-title">🧲 Select MRI RF Receiver Coil</h2>
+                    <div class="card-sub" id="coil-quiz-case-sub">Case Protocol: MRI Brain (Acoustic Neuroma)</div>
+                </div>
+                <button id="btn-close-coil-quiz" class="btn-close" title="Close">&times;</button>
+            </div>
+
+            <div class="quiz-question-prompt">
+                <span class="quiz-prompt-badge">CLINICAL CHALLENGE</span>
+                <span class="quiz-prompt-text">
+                    Select the specialized RF receiver coil required to optimize signal-to-noise ratio (SNR) for <strong id="coil-quiz-target-region">this examination</strong>:
+                </span>
+            </div>
+
+            <!-- Coils Quiz Grid with 3D Rendered Images from mri_rf_coils_.html / coils.js -->
+            <div class="coil-quiz-grid" id="coil-quiz-grid">
+                <!-- Dynamically populated via StageManager.renderCoilQuiz() -->
+            </div>
+
+            <!-- Pedagogical Feedback Banner -->
+            <div id="coil-quiz-feedback" class="quiz-feedback-box hidden">
+                <div class="quiz-feedback-icon" id="coil-feedback-icon">💡</div>
+                <div class="quiz-feedback-content">
+                    <div class="quiz-feedback-title" id="coil-feedback-title">Select a coil above</div>
+                    <div class="quiz-feedback-text" id="coil-feedback-text">Choose the dedicated coil following clinical protocols.</div>
+                </div>
+            </div>
+
+            <div class="modal-actions quiz-modal-actions">
+                <button id="btn-cancel-coil-quiz" class="btn-secondary">Cancel</button>
+                <button id="btn-confirm-coil" class="btn-primary btn-disabled" disabled>Install Coil onto Table ➔</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stage 3 Pop-Quiz 3: Laser Centering & Landmarking Image Choice Modal -->
+    <div id="modal-laser-quiz" class="modal-backdrop hidden">
+        <div class="modal-card glass-panel quiz-modal-card quiz-laser-modal-card">
+            <div class="modal-header">
+                <div>
+                    <div class="panel-badge">MRI Protocol • Step 3 Pop-Quiz</div>
+                    <h2 class="modal-title">🔦 Select Laser Alignment &amp; Landmark Centering</h2>
+                    <div class="card-sub" id="laser-quiz-case-sub">Case Protocol: MRI Brain (Head Examination)</div>
+                </div>
+                <button id="btn-close-laser-quiz" class="btn-close" title="Close">&times;</button>
+            </div>
+
+            <div class="quiz-question-prompt">
+                <span class="quiz-prompt-badge">LANDMARK CHALLENGE</span>
+                <span class="quiz-prompt-text">
+                    Inspect the 4 laser crosshair positions below and select the clinically correct <strong>anatomical centering landmark</strong> for <strong id="laser-quiz-target-exam">this examination</strong>:
+                </span>
+            </div>
+
+            <!-- 4 Visual Image Answer Options (2x2 Grid with Red Laser Crosshairs) -->
+            <div class="laser-quiz-grid" id="laser-quiz-grid">
+                <!-- Dynamically populated via StageManager.renderLaserQuiz() -->
+            </div>
+
+            <!-- Neutral Single-Choice Selection Indicator -->
+            <div id="laser-quiz-feedback" class="quiz-feedback-box hidden">
+                <div class="quiz-feedback-icon" id="laser-feedback-icon">🎯</div>
+                <div class="quiz-feedback-content">
+                    <div class="quiz-feedback-title" id="laser-feedback-title">Select an option above</div>
+                    <div class="quiz-feedback-text" id="laser-feedback-text">Choose the image showing the correct laser centering landmark.</div>
+                </div>
+            </div>
+
+            <div class="modal-actions quiz-modal-actions">
+                <button id="btn-cancel-laser-quiz" class="btn-secondary">Cancel</button>
+                <button id="btn-confirm-laser" class="btn-primary btn-disabled" disabled>🎯 Confirm Laser Centering ➔</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Clinical Competency Evaluation / Debrief Modal -->
+    <div id="evaluation-modal" class="modal-backdrop hidden">
+        <div class="modal-card glass-panel">
+            <div class="modal-header">
+                <div>
+                    <h2 class="modal-title">MURAI Clinical Evaluation Report</h2>
+                    <div class="card-sub">Magnetic Resonance Imaging (MRI) User Realistic AI Interaction • Competency Assessment</div>
+                </div>
+            </div>
+
+            <div class="debrief-student-row">
+                <span class="debrief-student-badge">👨‍⚕️ Radiography Candidate: <strong id="debrief-student-name">Student Name</strong> (<span id="debrief-student-matric">ID: --</span>)</span>
+                <span class="debrief-date" id="debrief-timestamp">--</span>
+            </div>
+
+            <div class="debrief-hero">
+                <div class="score-circle">
+                    <span id="debrief-total-score" class="score-num">95%</span>
+                    <span class="score-lbl">Overall Competency Score</span>
+                </div>
+                <div>
+                    <div style="font-size: 16px; font-weight: 700; color: #ffffff;" id="debrief-case-name">MRI Brain Examination</div>
+                    <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 8px;">Patient: <span id="debrief-patient-name">John Miller</span></div>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <span id="debrief-grade-badge" class="debrief-badge grade-a">Distinction (A)</span>
+                        <span id="debrief-infractions-badge" class="debrief-infractions-badge hidden">⚠️ 0 Infractions</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3-Domain Competency Score Cards -->
+            <div class="debrief-domains-grid">
+                <div class="domain-card">
+                    <div class="domain-card-header">
+                        <span class="domain-title">Domain A: Communication Skills</span>
+                        <span id="domain-a-score" class="domain-score-pill">26 / 30 (87%)</span>
+                    </div>
+                    <div class="domain-bar"><div id="domain-a-bar" class="domain-fill fill-comm" style="width: 87%;"></div></div>
+                </div>
+                <div class="domain-card">
+                    <div class="domain-card-header">
+                        <span class="domain-title">Domain B: MRI Safety Screening</span>
+                        <span id="domain-b-score" class="domain-score-pill">42 / 45 (93%)</span>
+                    </div>
+                    <div class="domain-bar"><div id="domain-b-bar" class="domain-fill fill-safety" style="width: 93%;"></div></div>
+                </div>
+                <div class="domain-card">
+                    <div class="domain-card-header">
+                        <span class="domain-title">Domain C: Clinical Decision-Making</span>
+                        <span id="domain-c-score" class="domain-score-pill">25 / 25 (100%)</span>
+                    </div>
+                    <div class="domain-bar"><div id="domain-c-bar" class="domain-fill fill-dec" style="width: 100%;"></div></div>
+                </div>
+            </div>
+
+            <!-- Detailed Criteria & Evidence Breakdown Table -->
+            <div class="feedback-box">
+                <div class="feedback-title">🔍 Evidence-Based Assessment Criteria</div>
+                <table class="debrief-criteria-table">
+                    <thead>
+                        <tr>
+                            <th>Evaluation Criterion</th>
+                            <th style="width: 80px; text-align: center;">Score</th>
+                            <th>Observed Evidence & Clinical Rationale</th>
+                        </tr>
+                    </thead>
+                    <tbody id="debrief-criteria-tbody">
+                        <!-- Populated dynamically via Evaluator Agent -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Demonstrated Strengths & Missed Opportunities -->
+            <div class="debrief-feedback-grid">
+                <div class="feedback-box">
+                    <div class="feedback-title" style="color: #34d399;">🌟 Demonstrated Clinical Strengths</div>
+                    <ul id="debrief-strengths-list" class="debrief-list"></ul>
+                </div>
+                <div class="feedback-box">
+                    <div class="feedback-title" style="color: #fbbf24;">⚠️ Missed Screening & Areas for Improvement</div>
+                    <ul id="debrief-missed-list" class="debrief-list"></ul>
+                </div>
+            </div>
+
+            <!-- Recommendations for Future Clinical Practice -->
+            <div class="feedback-box" style="border-left: 4px solid #00adb5;">
+                <div class="feedback-title" style="color: #00adb5;">💡 Actionable Learning Recommendations (ACR Standards)</div>
+                <ul id="debrief-recs-list" class="debrief-list"></ul>
+            </div>
+
+            <div class="modal-actions">
+                <button id="btn-return-portal" class="btn-primary" style="background: linear-gradient(135deg, #0284c7, #00adb5);">🏛️ Student Portal & History</button>
+                <button id="btn-restart-exam" class="btn-secondary">🔄 Repeat Case</button>
+                <button id="btn-next-case" class="btn-secondary">➡️ Next Case</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Controls & Help Modal -->
+    <div id="help-modal" class="modal-backdrop hidden">
+        <div class="modal-card glass-panel" style="width: 520px;">
+            <div class="modal-header">
+                <h2 class="modal-title">🎮 Simulation Controls & Guide</h2>
+                <button id="btn-close-help" class="btn-close">&times;</button>
+            </div>
+
+            <div class="controls-guide-grid">
+                <div class="guide-item">
+                    <span class="key-badge">W A S D</span>
+                    <span>Move Avatar</span>
+                </div>
+                <div class="guide-item">
+                    <span class="key-badge">Shift</span>
+                    <span>Sprint / Run</span>
+                </div>
+                <div class="guide-item">
+                    <span class="key-badge">Space</span>
+                    <span>Jump</span>
+                </div>
+                <div class="guide-item">
+                    <span class="key-badge">Mouse Drag</span>
+                    <span>Orbit Camera (360°)</span>
+                </div>
+                <div class="guide-item">
+                    <span class="key-badge">Scroll</span>
+                    <span>Zoom In / Out</span>
+                </div>
+                <div class="guide-item">
+                    <span class="key-badge">E</span>
+                    <span>Interact / Speak</span>
+                </div>
+            </div>
+
+            <div class="feedback-box">
+                <div class="feedback-title">🎙️ Voice Interaction Tips</div>
+                <p style="font-size: 12px; color: #cbd5e1; line-height: 1.5;">
+                    • Click the red/teal microphone button at the bottom (or press E when near the patient) and speak clearly into your microphone.<br>
+                    • The patient avatar will respond with synthesized audio and 3D speech bubbles.<br>
+                    • If your microphone is not connected, click any of the <strong>Quick Voice Prompts</strong> chips to simulate speaking that clinical question!
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Student Assessment Portal & Case Selection Modal (Entry Screen) -->
+    <div id="student-portal-overlay" class="portal-overlay">
+        <div class="portal-container glass-panel">
+            <!-- Header -->
+            <div class="portal-header">
+                <div class="portal-brand">
+                    <span class="portal-logo-icon">🧲</span>
+                    <div>
+                        <h1 class="portal-title">MURAI</h1>
+                        <p class="portal-subtitle">Magnetic Resonance Imaging (MRI) User Realistic AI Interaction</p>
+                    </div>
+                </div>
+                <div class="portal-header-badge">Academic Clinical Training • Diagnostic Radiography</div>
+            </div>
+
+            <div class="portal-body">
+                <!-- Left Column: Student Details & Case Selection -->
+                <div class="portal-left-col">
+                    <!-- Student Credentials Box -->
+                    <div class="portal-section-box">
+                        <div class="portal-section-title">
+                            <span class="step-badge">1</span> Student Information & Credentials
+                        </div>
+                        <p class="portal-section-desc">Please register your verified student identity to begin the clinical simulation assessment.</p>
+                        <div class="portal-inputs-grid">
+                            <div class="input-field-group">
+                                <label for="portal-student-name">Student Full Name <span class="req">*</span></label>
+                                <input type="text" id="portal-student-name" class="portal-input" placeholder="e.g. Nur Aina Binti Razak" autocomplete="name" required>
+                            </div>
+                            <div class="input-field-group">
+                                <label for="portal-student-matric">Matric / Student ID Number <span class="req">*</span></label>
+                                <input type="text" id="portal-student-matric" class="portal-input" placeholder="e.g. RAD-2023-0491" autocomplete="off" required>
+                            </div>
+                        </div>
+                        <div id="portal-validation-msg" class="portal-validation-msg hidden">⚠️ Please provide both your Student Name and Matric Number to proceed.</div>
+                    </div>
+
+                    <!-- Clinical Case Selection Box -->
+                    <div class="portal-section-box">
+                        <div class="portal-section-title">
+                            <span class="step-badge">2</span> Select Clinical Examination Case
+                        </div>
+                        <p class="portal-section-desc">Choose an examination protocol. Each scenario features unique patient contraindications, metal risks, and receiver coils.</p>
+                        
+                        <div class="portal-cases-grid" id="portal-cases-grid">
+                            <!-- Case 1: Siti Nur Amirah (67F — MRI Brain, Urgent, Non-contrast) -->
+                            <div class="portal-case-card active" data-case="case1_brain">
+                                <div class="case-card-header">
+                                    <div class="case-card-title-row">
+                                        <span class="case-card-icon">🧠</span>
+                                        <div>
+                                            <h3 class="case-card-title">Case 1: MRI Brain — Rule Out Stroke</h3>
+                                            <div class="case-card-patient"><strong>Siti Nur Amirah Binti Hassan</strong> (67 F • HUKM-MRI-26001)</div>
+                                        </div>
+                                    </div>
+                                    <div class="case-card-badges">
+                                        <span class="badge-urgent">Urgent</span>
+                                        <span class="badge-noncontrast">Non-contrast</span>
+                                    </div>
+                                </div>
+                                <p class="case-card-indication">Clinical Indication: To rule out stroke. DOB: 14/03/1959.</p>
+                            </div>
+
+                            <!-- Case 2: Aisha Binti Rahman (36F — MRI Shoulder, Non-urgent, Contrast) -->
+                            <div class="portal-case-card" data-case="case2_shoulder">
+                                <div class="case-card-header">
+                                    <div class="case-card-title-row">
+                                        <span class="case-card-icon">💪</span>
+                                        <div>
+                                            <h3 class="case-card-title">Case 2: MRI Shoulder — Labrum Tear</h3>
+                                            <div class="case-card-patient"><strong>Aisha Binti Rahman</strong> (36 F • HUKM-MRI-26002)</div>
+                                        </div>
+                                    </div>
+                                    <div class="case-card-badges">
+                                        <span class="badge-contrast">💉 Contrast</span>
+                                        <span class="badge-msk">Non-urgent</span>
+                                    </div>
+                                </div>
+                                <p class="case-card-indication">Clinical Indication: Labrum tear. DOB: 22/07/1990.</p>
+                            </div>
+
+                            <!-- Case 3: Ethan Tan Jun Hao (24M — MRI Elbow, Non-urgent, Non-contrast) -->
+                            <div class="portal-case-card" data-case="case3_elbow">
+                                <div class="case-card-header">
+                                    <div class="case-card-title-row">
+                                        <span class="case-card-icon">🦾</span>
+                                        <div>
+                                            <h3 class="case-card-title">Case 3: MRI Elbow — Rule Out Epicondylitis</h3>
+                                            <div class="case-card-patient"><strong>Ethan Tan Jun Hao</strong> (24 M • HUKM-MRI-26005)</div>
+                                        </div>
+                                    </div>
+                                    <div class="case-card-badges">
+                                        <span class="badge-noncontrast">Non-contrast</span>
+                                        <span class="badge-msk">Non-urgent</span>
+                                    </div>
+                                </div>
+                                <p class="case-card-indication">Clinical Indication: To rule out epicondylitis. DOB: 27/09/2001.</p>
+                            </div>
+
+                            <!-- Case 4: Mei Ling Wong (31F — MRI Wrist, Non-urgent, Non-contrast) -->
+                            <div class="portal-case-card" data-case="case4_wrist">
+                                <div class="case-card-header">
+                                    <div class="case-card-title-row">
+                                        <span class="case-card-icon">✋</span>
+                                        <div>
+                                            <h3 class="case-card-title">Case 4: MRI Wrist — Rule Out TFCC Tear</h3>
+                                            <div class="case-card-patient"><strong>Mei Ling Wong</strong> (31 F • HUKM-MRI-26006)</div>
+                                        </div>
+                                    </div>
+                                    <div class="case-card-badges">
+                                        <span class="badge-noncontrast">Non-contrast</span>
+                                        <span class="badge-msk">Non-urgent</span>
+                                    </div>
+                                </div>
+                                <p class="case-card-indication">Clinical Indication: To rule out TFCC tear. DOB: 03/02/1995.</p>
+                            </div>
+
+                            <!-- Case 5: Farah Nadia Abdullah (47F — MRI Thoracic Spine, Urgent, Contrast) -->
+                            <div class="portal-case-card" data-case="case5_tspine">
+                                <div class="case-card-header">
+                                    <div class="case-card-title-row">
+                                        <span class="case-card-icon">🦴</span>
+                                        <div>
+                                            <h3 class="case-card-title">Case 5: MRI Thoracic Spine — Spinal Canal Tumour</h3>
+                                            <div class="case-card-patient"><strong>Farah Nadia Abdullah</strong> (47 F • HUKM-MRI-26008)</div>
+                                        </div>
+                                    </div>
+                                    <div class="case-card-badges">
+                                        <span class="badge-urgent">Urgent</span>
+                                        <span class="badge-contrast">💉 Contrast</span>
+                                    </div>
+                                </div>
+                                <p class="case-card-indication">Clinical Indication: Spinal canal tumour. DOB: 29/06/1979.</p>
+                            </div>
+
+                            <!-- Case 6: Mohammad Rizwan Ismail (46M — MRI Lumbar Spine, Urgent, Non-contrast) -->
+                            <div class="portal-case-card" data-case="case6_lspine">
+                                <div class="case-card-header">
+                                    <div class="case-card-title-row">
+                                        <span class="case-card-icon">🦴</span>
+                                        <div>
+                                            <h3 class="case-card-title">Case 6: MRI Lumbar Spine — Spinal Stenosis</h3>
+                                            <div class="case-card-patient"><strong>Mohammad Rizwan Ismail</strong> (46 M • HUKM-MRI-26009)</div>
+                                        </div>
+                                    </div>
+                                    <div class="case-card-badges">
+                                        <span class="badge-urgent">Urgent</span>
+                                        <span class="badge-noncontrast">Non-contrast</span>
+                                    </div>
+                                </div>
+                                <p class="case-card-indication">Clinical Indication: Spinal stenosis. DOB: 16/01/1980.</p>
+                            </div>
+
+                            <!-- Case 7: Adam Bin Danial (12M — Paediatric — MRI Knee, Non-urgent, Non-contrast) -->
+                            <div class="portal-case-card" data-case="case7_knee">
+                                <div class="case-card-header">
+                                    <div class="case-card-title-row">
+                                        <span class="case-card-icon">🦵</span>
+                                        <div>
+                                            <h3 class="case-card-title">Case 7: MRI Knee — ACL Injury</h3>
+                                            <div class="case-card-patient"><strong>Adam Bin Danial</strong> (12 M • HUKM-MRI-26011)</div>
+                                        </div>
+                                    </div>
+                                    <div class="case-card-badges">
+                                        <span class="badge-paed">👨‍👦 Paediatric (Father)</span>
+                                        <span class="badge-noncontrast">Non-contrast</span>
+                                    </div>
+                                </div>
+                                <p class="case-card-indication">Clinical Indication: ACL injury. DOB: 08/04/2014.</p>
+                            </div>
+
+                            <!-- Case 8: Margaret Lee Mei Chen (72F — MRI Ankle, Non-urgent, Non-contrast) -->
+                            <div class="portal-case-card" data-case="case8_ankle">
+                                <div class="case-card-header">
+                                    <div class="case-card-title-row">
+                                        <span class="case-card-icon">🦶</span>
+                                        <div>
+                                            <h3 class="case-card-title">Case 8: MRI Ankle — Achilles Tendon Tear</h3>
+                                            <div class="case-card-patient"><strong>Margaret Lee Mei Chen</strong> (72 F • HUKM-MRI-26012)</div>
+                                        </div>
+                                    </div>
+                                    <div class="case-card-badges">
+                                        <span class="badge-noncontrast">Non-contrast</span>
+                                        <span class="badge-msk">Non-urgent</span>
+                                    </div>
+                                </div>
+                                <p class="case-card-indication">Clinical Indication: Achilles tendon tear. DOB: 30/08/1953.</p>
+                            </div>
+
+                            <!-- Case 9: Nur Alya Sofea Binti Ahmad (5F — Paediatric Autism — MRI Brain, Contrast) -->
+                            <div class="portal-case-card" data-case="case9_paed_brain">
+                                <div class="case-card-header">
+                                    <div class="case-card-title-row">
+                                        <span class="case-card-icon">🧠</span>
+                                        <div>
+                                            <h3 class="case-card-title">Case 9: MRI Brain — Rule Out Brain Tumour</h3>
+                                            <div class="case-card-patient"><strong>Nur Alya Sofea Binti Ahmad</strong> (5 F • HUKM-MRI-26013)</div>
+                                        </div>
+                                    </div>
+                                    <div class="case-card-badges">
+                                        <span class="badge-paed">👩‍👧 Paediatric (Mother)</span>
+                                        <span class="badge-contrast">💉 Contrast</span>
+                                    </div>
+                                </div>
+                                <p class="case-card-indication">Clinical Indication: To rule out brain tumour. DOB: 13/05/2021.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Launch Simulation Action -->
+                    <div class="portal-action-bar">
+                        <button id="btn-portal-launch" class="btn-launch-sim">
+                            <span class="launch-icon">🚀</span>
+                            <span class="launch-text">Enter Simulation Examination</span>
+                            <span class="launch-arrow">➔</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Right Column: Student Clinical History & Scorebook -->
+                <div class="portal-right-col">
+                    <div class="portal-section-box history-box">
+                        <div class="history-header">
+                            <div>
+                                <div class="portal-section-title">📊 Student Performance Scorebook</div>
+                                <p class="portal-section-desc">Historical examination records, clinical accuracy, and competency ratings.</p>
+                            </div>
+                            <button id="btn-clear-history" class="btn-clear-history" title="Clear all past attempts on this browser">Clear History</button>
+                        </div>
+
+                        <!-- Summary Statistics -->
+                        <div class="history-stats-row">
+                            <div class="stat-pill">
+                                <span class="stat-val" id="portal-stat-attempts">0</span>
+                                <span class="stat-lbl">Attempts</span>
+                            </div>
+                            <div class="stat-pill">
+                                <span class="stat-val" id="portal-stat-avg">--</span>
+                                <span class="stat-lbl">Average Score</span>
+                            </div>
+                            <div class="stat-pill">
+                                <span class="stat-val" id="portal-stat-best">--</span>
+                                <span class="stat-lbl">Top Grade</span>
+                            </div>
+                        </div>
+
+                        <!-- Attempts List Container -->
+                        <div id="portal-history-list" class="portal-history-list">
+                            <!-- Populated dynamically from localStorage -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Scripts -->
+    <script src="lib/three.min.js"></script>
+    <script src="js/audio.js"></script>
+    <script src="js/cases.js"></script>
+    <script src="js/coils.js"></script>
+    <script src="js/avatar.js"></script>
+    <script src="js/world.js"></script>
+    <script src="js/controls.js"></script>
+    <script src="js/voice.js"></script>
+    <script src="js/supervisorAgent.js"></script>
+    <script src="js/safetyOrchestratorAgent.js"></script>
+    <script src="js/patientPersonaAgent.js"></script>
+    <script src="js/evaluatorAgent.js"></script>
+    <script src="js/stageManager.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>

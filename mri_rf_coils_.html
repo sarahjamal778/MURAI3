@@ -1,0 +1,3143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MRI RF Coils Studio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #f8fafc;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+        #ui-layer {
+            pointer-events: none;
+        }
+        #ui-layer .interactive-panel {
+            pointer-events: auto;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Studio HUD Overlay -->
+    <div id="ui-layer" class="fixed inset-0 flex flex-col justify-between p-4 sm:p-6 z-10">
+        <!-- Top Row -->
+        <div class="flex flex-col sm:flex-row justify-between items-start gap-4">
+            
+            <!-- Left Info & Coil Action Card -->
+            <div class="interactive-panel bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-xl rounded-2xl p-4 sm:p-5 max-w-sm w-full">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full">RF Coil Asset Studio</span>
+                    <span class="text-xs text-slate-400 font-medium">3.0T Medical Spec</span>
+                </div>
+                <h1 id="coilTitle" class="text-lg sm:text-xl font-bold text-slate-800 mt-1">Smart Fit Knee Coil 3.0T</h1>
+                <p id="coilDesc" class="text-xs sm:text-sm text-slate-500 mt-1 leading-relaxed">
+                    High-density split-shell extremity coil mounted on a lateral sliding base plate with patella inspection opening, side release latches, and strain-relief connector cable.
+                </p>
+
+                <!-- Interactive Controls for Knee Coil -->
+                <div id="kneeControls" class="space-y-2 pt-3 mt-3 border-t border-slate-100">
+                    <div class="flex gap-2">
+                        <button id="toggleShellBtn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-2 px-3 rounded-xl transition-all shadow-sm active:scale-95">
+                            Open Top Shell
+                        </button>
+                        <button id="slideKneeBtn" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-2 px-3 rounded-xl transition-all active:scale-95">
+                            Slide L / R Knee
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Interactive Controls for Head & Neck Coil -->
+                <div id="headControls" class="hidden space-y-2 pt-3 mt-3 border-t border-slate-100">
+                    <div class="flex gap-2">
+                        <button id="toggleAnteriorHeadBtn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-2 px-3 rounded-xl transition-all shadow-sm active:scale-95">
+                            Detach Anterior Top
+                        </button>
+                        <button id="toggleNeckFlapBtn" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-2 px-3 rounded-xl transition-all active:scale-95">
+                            Lower Neck Flap
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Interactive Controls for Foot & Ankle Coil -->
+                <div id="ankleControls" class="hidden space-y-2 pt-3 mt-3 border-t border-slate-100">
+                    <div class="flex gap-2">
+                        <button id="toggleAnkleFootBtn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-2 px-3 rounded-xl transition-all shadow-sm active:scale-95">
+                            Slide Foot In
+                        </button>
+                        <button id="swapAnkleSideBtn" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-2 px-3 rounded-xl transition-all active:scale-95">
+                            Swap L / R Foot
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Interactive Controls for Elbow Coil -->
+                <div id="elbowControls" class="hidden space-y-2 pt-3 mt-3 border-t border-slate-100">
+                    <div class="flex gap-2">
+                        <button id="toggleElbowWrapBtn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-2 px-3 rounded-xl transition-all shadow-sm active:scale-95">
+                            Unbuckle &amp; Open
+                        </button>
+                        <button id="swapElbowSideBtn" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-2 px-3 rounded-xl transition-all active:scale-95">
+                            Swap L / R Arm
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Interactive Controls for Body Coil -->
+                <div id="bodyControls" class="hidden space-y-2 pt-3 mt-3 border-t border-slate-100">
+                    <div class="flex gap-2">
+                        <button id="toggleBodyArchBtn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-2 px-3 rounded-xl transition-all shadow-sm active:scale-95">
+                            Drape Over Body
+                        </button>
+                        <button id="toggleBodyStrapsBtn" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-2 px-3 rounded-xl transition-all active:scale-95">
+                            Extend Straps
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Interactive Controls for Wrist Coil -->
+                <div id="wristControls" class="hidden space-y-2 pt-3 mt-3 border-t border-slate-100">
+                    <div class="flex gap-2">
+                        <button id="toggleWristHingeBtn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-2 px-3 rounded-xl transition-all shadow-sm active:scale-95">
+                            Open Clamshell
+                        </button>
+                        <button id="toggleWristHandBtn" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2 px-3 rounded-xl transition-all shadow-sm active:scale-95">
+                            Slide Hand In
+                        </button>
+                    </div>
+                    <button id="swapWristSideBtn" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-1.5 px-3 rounded-xl transition-all active:scale-95">
+                        Swap L / R Hand
+                    </button>
+                </div>
+
+                <!-- Interactive Controls for Shoulder Coil -->
+                <div id="shoulderControls" class="hidden space-y-2 pt-3 mt-3 border-t border-slate-100">
+                    <div class="flex gap-2">
+                        <button id="slideShoulderBtn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-2 px-3 rounded-xl transition-all shadow-sm active:scale-95">
+                            Slide L / R Shoulder
+                        </button>
+                        <button id="swivelShoulderBtn" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-2 px-3 rounded-xl transition-all active:scale-95">
+                            Swivel Cup Angle
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Coil Selector -->
+            <div class="interactive-panel bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-xl rounded-2xl p-3 flex flex-row sm:flex-col gap-2 w-full sm:w-52">
+                <div class="hidden sm:block text-[11px] font-bold uppercase tracking-wider text-slate-400 px-2 pt-1">Select RF Coil</div>
+                <button data-coil="knee" class="coil-tab flex-1 text-left px-3 py-2.5 rounded-xl text-xs font-semibold bg-blue-600 text-white shadow-sm transition-all flex items-center justify-between">
+                    <span>1. Smart Fit Knee</span>
+                    <span class="w-2 h-2 rounded-full bg-white"></span>
+                </button>
+                <button data-coil="head" class="coil-tab flex-1 text-left px-3 py-2.5 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 transition-all flex items-center justify-between">
+                    <span>2. Head &amp; Neck</span>
+                    <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                </button>
+                <button data-coil="ankle" class="coil-tab flex-1 text-left px-3 py-2.5 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 transition-all flex items-center justify-between">
+                    <span>3. Foot / Ankle 8ch</span>
+                    <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+                </button>
+                <button data-coil="elbow" class="coil-tab flex-1 text-left px-3 py-2.5 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 transition-all flex items-center justify-between">
+                    <span>4. Elbow Flex</span>
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                </button>
+                <button data-coil="body" class="coil-tab flex-1 text-left px-3 py-2.5 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 transition-all flex items-center justify-between">
+                    <span>5. Body Coil</span>
+                    <span class="w-2 h-2 rounded-full bg-slate-600"></span>
+                </button>
+                <button data-coil="wrist" class="coil-tab flex-1 text-left px-3 py-2.5 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 transition-all flex items-center justify-between">
+                    <span>6. Wrist Coil 8ch</span>
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                </button>
+                <button data-coil="shoulder" class="coil-tab flex-1 text-left px-3 py-2.5 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 transition-all flex items-center justify-between">
+                    <span>7. Shoulder Coil 16ch</span>
+                    <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                </button>
+                <div class="hidden sm:block border-t border-slate-100 my-0.5"></div>
+                <button id="resetCamBtn" class="hidden sm:block w-full text-center py-2 px-3 rounded-xl text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-all">
+                    Reset Camera View
+                </button>
+                <div class="hidden sm:block border-t border-slate-100 my-0.5"></div>
+                <div class="hidden sm:block text-[11px] font-bold uppercase tracking-wider text-slate-400 px-2">Export to Antigravity</div>
+                <button id="exportGlbBtn" class="w-full text-center py-2 px-3 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white shadow-sm transition-all active:scale-95">
+                    Download .GLB (3D Model)
+                </button>
+                <button id="copyModuleBtn" class="w-full text-center py-2 px-3 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all active:scale-95">
+                    Copy JS + Functions
+                </button>
+                <div id="exportToast" class="hidden text-[11px] text-center font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg py-1.5 px-2">
+                    Copied to clipboard!
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Controls Hint -->
+        <div class="flex justify-center">
+            <div class="bg-white/85 backdrop-blur-md border border-slate-200/70 px-4 py-2 rounded-full shadow-sm text-xs text-slate-500 flex items-center gap-4">
+                <span><strong class="text-slate-700">Left Drag:</strong> Rotate 360°</span>
+                <span>•</span>
+                <span><strong class="text-slate-700">Scroll:</strong> Zoom In/Out</span>
+                <span>•</span>
+                <span><strong class="text-slate-700">Right Drag:</strong> Pan</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <script>
+        let scene, camera, renderer, controls;
+        let activeCoilGroup;
+        let currentCoilType = 'knee';
+
+        // Interactive state for Knee Coil
+        let isKneeShellOpen = false;
+        let kneeShellAngle = 0;
+        let topShellGroup = null;
+        let coilPodGroup = null;
+        let kneeSlideSide = -1; // -1 = left position on base, 1 = right position on base
+
+        // Interactive state for Head & Neck Coil
+        let isAnteriorHeadDetached = false;
+        let anteriorHeadProgress = 0;
+        let anteriorHeadGroup = null;
+        let isNeckFlapRaised = false;
+        let neckFlapProgress = 0;
+        let neckFlapPivotGroup = null;
+
+        // Interactive state for Foot & Ankle Coil
+        let isAnkleFootInserted = false;
+        let ankleFootProgress = 0;
+        let ankleDummyFootGroup = null;
+        let ankleRootGroup = null;
+        let isLeftAnkle = false;
+
+        // Interactive state for Elbow Flex Coil
+        let isElbowUnwrapped = false;
+        let elbowWrapProgress = 0;
+        let elbowLeftSegments = [];
+        let elbowRightSegments = [];
+        let elbowRootGroup = null;
+        let isLeftElbow = false;
+
+        // Interactive state for Body Coil
+        let isBodyArched = false;
+        let bodyArchProgress = 0;
+        let bodyMatMesh = null;
+        let bodyMatOrigPos = null;
+        let bodyUnderMesh = null;
+        let bodyUnderOrigPos = null;
+        let bodyMountedItems = [];
+        let isBodyStrapsExtended = false;
+        let bodyStrapProgress = 0;
+        let bodyFoldedStraps = [];
+        let bodyExtendedStraps = [];
+
+        // Interactive state for Wrist Coil
+        let isWristHingeOpen = false;
+        let wristHingeAngle = 0;
+        let wristLeftDoorPivot = null;
+        let wristRightDoorPivot = null;
+        let wristRootGroup = null;
+        let isLeftWrist = false;
+        let isWristHandInserted = false;
+        let wristHandProgress = 0;
+        let wristDummyHandGroup = null;
+
+        // Interactive state for Shoulder Coil
+        let shoulderSlideSide = 1; // 1 = right shoulder position, -1 = left shoulder position
+        let shoulderPodGroup = null;
+        let shoulderCupSwivelGroup = null;
+        let isShoulderSwiveled = false;
+        let shoulderSwivelAngle = 0;
+
+        const coilMetadata = {
+            knee: {
+                title: "Smart Fit Knee Coil 3.0T",
+                desc: "High-density split-shell extremity coil mounted on a lateral sliding base plate with patella inspection opening, side release latches, and strain-relief connector cable."
+            },
+            head: {
+                title: "dStream HeadNeck Spine Coil",
+                desc: "Two-piece neurovascular coil system for MRI Brain & C-Spine: sky-blue contoured Posterior Spine base paired with a detachable white Anterior Head dome, top face opening, and articulated chest/neck flap."
+            },
+            ankle: {
+                title: "dStream FootAnkle 8ch Coil",
+                desc: "One-piece rigid ski-boot housing designed for the patient's foot and ankle to slip directly into the front portal without unlatching, mounted on a grey cushion with a parallel leg-rest trough."
+            },
+            elbow: {
+                title: "dStream Flex Extremity / Elbow Coil",
+                desc: "Contoured table-edge support wedge with a recessed cradle, extended forearm pad, ribbed flexible wrap-around sleeve, and dual dark quick-release buckle straps."
+            },
+            body: {
+                title: "Anterior Body Array Coil",
+                desc: "Flexible multi-channel torso & pelvis array featuring a sculpted dark-grey foam carrier pad with four white hexagonal RF modules, continuous coaxial loop ring with balun sleeves, Velcro side straps, and angled multi-pin gantry plug."
+            },
+            wrist: {
+                title: "dStream Wrist 8ch Clamshell Coil",
+                desc: "High-resolution hinged split-shell wrist and hand coil mounted on a curved table-support tray with slotted guide rails, soft grey anatomical interior lining, gold RF contact pins, top locking buttons, and front release latch."
+            },
+            shoulder: {
+                title: "dStream Shoulder 16ch Coil",
+                desc: "Contoured C-shaped wrap-around shoulder dome mounted on a circular swivel turntable and lateral sliding base plate with a center guide track, front-left table anchor tab, and top T-bar locking knob."
+            }
+        };
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xf1f5f9);
+            scene.fog = new THREE.Fog(0xf1f5f9, 8, 25);
+
+            camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(1.85, 1.45, 2.05);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.target.set(0, 0.42, 0);
+            controls.minDistance = 0.9;
+            controls.maxDistance = 6.0;
+            controls.maxPolarAngle = Math.PI / 2 - 0.02;
+
+            // Studio Three-Point Lighting
+            const hemiLight = new THREE.HemisphereLight(0xffffff, 0xe2e8f0, 0.78);
+            hemiLight.position.set(0, 5, 0);
+            scene.add(hemiLight);
+
+            const keyLight = new THREE.DirectionalLight(0xffffff, 0.72);
+            keyLight.position.set(3, 5, 3);
+            keyLight.castShadow = true;
+            keyLight.shadow.mapSize.width = 2048;
+            keyLight.shadow.mapSize.height = 2048;
+            keyLight.shadow.bias = -0.0005;
+            scene.add(keyLight);
+
+            const rimLight = new THREE.DirectionalLight(0xe0f2fe, 0.42);
+            rimLight.position.set(-3, 2, -3);
+            scene.add(rimLight);
+
+            // Clean Studio Floor & Subtle Shadow Catcher
+            const floorGeo = new THREE.PlaneGeometry(30, 30);
+            const floorMat = new THREE.MeshStandardMaterial({
+                color: 0xf8fafc,
+                roughness: 0.9,
+                metalness: 0.0
+            });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            const grid = new THREE.GridHelper(12, 24, 0xdbeafe, 0xe2e8f0);
+            grid.position.y = 0.002;
+            scene.add(grid);
+
+            activeCoilGroup = new THREE.Group();
+            scene.add(activeCoilGroup);
+
+            loadCoil('knee');
+
+            // Tab Switching Listeners
+            document.querySelectorAll('.coil-tab').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const selected = btn.getAttribute('data-coil');
+                    loadCoil(selected);
+                    updateTabStyles(selected);
+                });
+            });
+
+            // Knee Coil Controls
+            document.getElementById('toggleShellBtn').addEventListener('click', () => {
+                isKneeShellOpen = !isKneeShellOpen;
+                document.getElementById('toggleShellBtn').textContent = isKneeShellOpen ? 'Close Top Shell' : 'Open Top Shell';
+            });
+
+            document.getElementById('slideKneeBtn').addEventListener('click', () => {
+                kneeSlideSide *= -1;
+            });
+
+            // Head & Neck Coil Controls
+            document.getElementById('toggleAnteriorHeadBtn').addEventListener('click', () => {
+                isAnteriorHeadDetached = !isAnteriorHeadDetached;
+                document.getElementById('toggleAnteriorHeadBtn').textContent = isAnteriorHeadDetached ? 'Attach Anterior Top' : 'Detach Anterior Top';
+            });
+
+            document.getElementById('toggleNeckFlapBtn').addEventListener('click', () => {
+                isNeckFlapRaised = !isNeckFlapRaised;
+                document.getElementById('toggleNeckFlapBtn').textContent = isNeckFlapRaised ? 'Lower Neck Flap' : 'Lift Neck Flap';
+            });
+
+            // Foot & Ankle Coil Controls
+            document.getElementById('toggleAnkleFootBtn').addEventListener('click', () => {
+                isAnkleFootInserted = !isAnkleFootInserted;
+                document.getElementById('toggleAnkleFootBtn').textContent = isAnkleFootInserted ? 'Slide Foot Out' : 'Slide Foot In';
+            });
+
+            document.getElementById('swapAnkleSideBtn').addEventListener('click', () => {
+                isLeftAnkle = !isLeftAnkle;
+            });
+
+            // Elbow Coil Controls
+            document.getElementById('toggleElbowWrapBtn').addEventListener('click', () => {
+                isElbowUnwrapped = !isElbowUnwrapped;
+                document.getElementById('toggleElbowWrapBtn').textContent = isElbowUnwrapped ? 'Buckle & Wrap' : 'Unbuckle & Open';
+            });
+
+            document.getElementById('swapElbowSideBtn').addEventListener('click', () => {
+                isLeftElbow = !isLeftElbow;
+            });
+
+            // Body Coil Controls
+            document.getElementById('toggleBodyArchBtn').addEventListener('click', () => {
+                isBodyArched = !isBodyArched;
+                document.getElementById('toggleBodyArchBtn').textContent = isBodyArched ? 'Lay Flat on Table' : 'Drape Over Body';
+            });
+
+            document.getElementById('toggleBodyStrapsBtn').addEventListener('click', () => {
+                isBodyStrapsExtended = !isBodyStrapsExtended;
+                document.getElementById('toggleBodyStrapsBtn').textContent = isBodyStrapsExtended ? 'Fold Straps' : 'Extend Straps';
+            });
+
+            // Wrist Coil Controls
+            document.getElementById('toggleWristHingeBtn').addEventListener('click', () => {
+                isWristHingeOpen = !isWristHingeOpen;
+                document.getElementById('toggleWristHingeBtn').textContent = isWristHingeOpen ? 'Close & Clamp' : 'Open Clamshell';
+            });
+
+            document.getElementById('toggleWristHandBtn').addEventListener('click', () => {
+                isWristHandInserted = !isWristHandInserted;
+                document.getElementById('toggleWristHandBtn').textContent = isWristHandInserted ? 'Slide Hand Out' : 'Slide Hand In';
+            });
+
+            document.getElementById('swapWristSideBtn').addEventListener('click', () => {
+                isLeftWrist = !isLeftWrist;
+            });
+
+            // Shoulder Coil Controls
+            document.getElementById('slideShoulderBtn').addEventListener('click', () => {
+                shoulderSlideSide *= -1;
+            });
+
+            document.getElementById('swivelShoulderBtn').addEventListener('click', () => {
+                isShoulderSwiveled = !isShoulderSwiveled;
+            });
+
+            // Reset Camera
+            document.getElementById('resetCamBtn').addEventListener('click', () => {
+                camera.position.set(1.85, 1.45, 2.05);
+                controls.target.set(0, 0.42, 0);
+            });
+
+            // Export .GLB 3D File
+            document.getElementById('exportGlbBtn').addEventListener('click', exportCurrentCoilGLB);
+
+            // Copy Self-Contained JS Module + Articulation Functions for Antigravity
+            document.getElementById('copyModuleBtn').addEventListener('click', copyAntigravityModule);
+
+            window.addEventListener('resize', onWindowResize, false);
+            animate();
+        }
+
+        function showExportToast(msg) {
+            const toast = document.getElementById('exportToast');
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 3200);
+        }
+
+        function exportCurrentCoilGLB() {
+            try {
+                const exporter = new THREE.GLTFExporter();
+                exporter.parse(
+                    activeCoilGroup,
+                    function (result) {
+                        const blob = new Blob([result], { type: 'application/octet-stream' });
+                        const url = URL.createObjectURL(blob);
+                        const link = document.createElement('a');
+                        link.href = url;
+                        link.download = `mri_${currentCoilType}_coil.glb`;
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                        URL.revokeObjectURL(url);
+                        showExportToast(`Exported mri_${currentCoilType}_coil.glb!`);
+                    },
+                    { binary: true }
+                );
+            } catch (err) {
+                showExportToast('GLB export error—see console.');
+                console.error(err);
+            }
+        }
+
+        function copyAntigravityModule() {
+            const builderFns = [
+                buildSmartFitKneeCoil.toString(),
+                buildHeadNeckSpineCoil.toString(),
+                buildFootAnkleCoil.toString(),
+                buildElbowFlexCoil.toString(),
+                buildBodyArrayCoil.toString(),
+                buildWristCoil.toString(),
+                buildShoulderCoil.toString()
+            ].join('\n\n');
+
+            const moduleCode = `// ============================================================================
+// MRI RF Coils Module (Three.js Geometry + Interactive Articulation Controller)
+// Compatible with Google Antigravity / WebGL / Three.js Simulators
+// ============================================================================
+import * as THREE from 'three';
+
+export function createMRICoilController() {
+    let topShellGroup = null, coilPodGroup = null;
+    let anteriorHeadGroup = null, neckFlapPivotGroup = null;
+    let ankleDummyFootGroup = null, ankleRootGroup = null;
+    let elbowLeftSegments = [], elbowRightSegments = [], elbowRootGroup = null;
+    let bodyMatMesh = null, bodyMatOrigPos = null, bodyUnderMesh = null, bodyUnderOrigPos = null;
+    let bodyMountedItems = [], bodyFoldedStraps = [], bodyExtendedStraps = [];
+    let wristLeftDoorPivot = null, wristRightDoorPivot = null, wristRootGroup = null, wristDummyHandGroup = null;
+    let shoulderPodGroup = null, shoulderCupSwivelGroup = null;
+
+    const state = {
+        type: 'knee',
+        kneeOpen: false, kneeAngle: 0, kneeSide: -1,
+        headDetached: false, headProgress: 0, neckRaised: false, neckProgress: 0,
+        ankleInserted: false, ankleProgress: 0, ankleLeft: false,
+        elbowUnwrapped: false, elbowProgress: 0, elbowLeft: false,
+        bodyArched: false, bodyArchProgress: 0, bodyStrapsOut: false, bodyStrapProgress: 0,
+        wristOpen: false, wristAngle: 0, wristHandIn: false, wristHandProgress: 0, wristLeft: false,
+        shoulderSide: 1, shoulderSwiveled: false, shoulderSwivelAngle: 0
+    };
+
+${builderFns}
+
+    function spawn(type = 'knee') {
+        state.type = type;
+        const map = {
+            knee: buildSmartFitKneeCoil,
+            head: buildHeadNeckSpineCoil,
+            ankle: buildFootAnkleCoil,
+            elbow: buildElbowFlexCoil,
+            body: buildBodyArrayCoil,
+            wrist: buildWristCoil,
+            shoulder: buildShoulderCoil
+        };
+        return (map[type] || buildSmartFitKneeCoil)();
+    }
+
+    function update() {
+        if (state.type === 'knee' && topShellGroup && coilPodGroup) {
+            state.kneeAngle += ((state.kneeOpen ? 1.15 : 0) - state.kneeAngle) * 0.08;
+            topShellGroup.rotation.z = state.kneeAngle;
+            coilPodGroup.position.x += ((state.kneeSide * 0.36) - coilPodGroup.position.x) * 0.08;
+        }
+        if (state.type === 'head' && anteriorHeadGroup && neckFlapPivotGroup) {
+            state.headProgress += ((state.headDetached ? 1 : 0) - state.headProgress) * 0.08;
+            anteriorHeadGroup.position.y = state.headProgress * 0.55;
+            anteriorHeadGroup.position.z = -state.headProgress * 0.12;
+            anteriorHeadGroup.rotation.x = -state.headProgress * 0.14;
+            state.neckProgress += ((state.neckRaised ? 1 : 0) - state.neckProgress) * 0.08;
+            neckFlapPivotGroup.rotation.x = -state.neckProgress * 0.34;
+        }
+        if (state.type === 'ankle' && ankleDummyFootGroup && ankleRootGroup) {
+            state.ankleProgress += ((state.ankleInserted ? 1 : 0) - state.ankleProgress) * 0.08;
+            ankleDummyFootGroup.visible = state.ankleProgress > 0.02;
+            ankleDummyFootGroup.position.z = 0.92 - state.ankleProgress * 0.96;
+            ankleRootGroup.scale.x += (((state.ankleLeft ? -1 : 1)) - ankleRootGroup.scale.x) * 0.12;
+        }
+        if (state.type === 'elbow' && elbowLeftSegments.length && elbowRootGroup) {
+            state.elbowProgress += ((state.elbowUnwrapped ? 1 : 0) - state.elbowProgress) * 0.08;
+            elbowLeftSegments.forEach(s => s.node.rotation.z = s.index === 0 ? -0.54 + state.elbowProgress * 0.90 : s.closedBend * (1 - state.elbowProgress));
+            elbowRightSegments.forEach(s => s.node.rotation.z = s.index === 0 ? 0.54 - state.elbowProgress * 0.90 : s.closedBend * (1 - state.elbowProgress));
+            elbowRootGroup.scale.x += (((state.elbowLeft ? -1 : 1)) - elbowRootGroup.scale.x) * 0.12;
+        }
+        if (state.type === 'body' && bodyMatMesh && bodyMatOrigPos && bodyUnderMesh && bodyUnderOrigPos) {
+            state.bodyArchProgress += ((state.bodyArched ? 1 : 0) - state.bodyArchProgress) * 0.08;
+            const applyArch = (mesh, orig) => {
+                const pos = mesh.geometry.attributes.position;
+                for (let i = 0; i < pos.count; i++) {
+                    const ox = orig[i * 3], oy = orig[i * 3 + 1], oz = orig[i * 3 + 2];
+                    pos.setXYZ(i, ox, oy + Math.cos((ox / 0.98) * (Math.PI / 2)) * 0.28 * state.bodyArchProgress, oz);
+                }
+                pos.needsUpdate = true;
+                mesh.geometry.computeVertexNormals();
+            };
+            applyArch(bodyMatMesh, bodyMatOrigPos);
+            applyArch(bodyUnderMesh, bodyUnderOrigPos);
+            bodyMountedItems.forEach(item => {
+                const nx = item.baseX / 0.98;
+                item.node.position.y = item.baseY + Math.cos(nx * (Math.PI / 2)) * 0.28 * state.bodyArchProgress;
+                if (item.tilt) item.node.rotation.z = -Math.sin(nx * (Math.PI / 2)) * (Math.PI / 2) * (0.28 / 0.98) * state.bodyArchProgress;
+                if (item.isLoop) item.node.scale.y = 1 + state.bodyArchProgress * 0.45;
+            });
+            state.bodyStrapProgress += ((state.bodyStrapsOut ? 1 : 0) - state.bodyStrapProgress) * 0.12;
+            bodyFoldedStraps.forEach(f => f.visible = state.bodyStrapProgress < 0.5);
+            bodyExtendedStraps.forEach(e => {
+                e.mesh.visible = state.bodyStrapProgress > 0.08;
+                e.mesh.scale.x = Math.max(0.05, state.bodyStrapProgress);
+                e.mesh.position.x = e.side * (0.20 + 0.26 * state.bodyStrapProgress);
+            });
+        }
+        if (state.type === 'wrist' && wristLeftDoorPivot && wristRightDoorPivot && wristRootGroup) {
+            state.wristAngle += ((state.wristOpen ? 0.42 : 0) - state.wristAngle) * 0.08;
+            wristLeftDoorPivot.rotation.y = -state.wristAngle;
+            wristRightDoorPivot.rotation.y = state.wristAngle;
+            if (wristDummyHandGroup) {
+                state.wristHandProgress += ((state.wristHandIn ? 1 : 0) - state.wristHandProgress) * 0.08;
+                wristDummyHandGroup.visible = state.wristHandProgress > 0.02;
+                wristDummyHandGroup.position.z = 0.85 - state.wristHandProgress * 0.78;
+            }
+            wristRootGroup.scale.x += (((state.wristLeft ? -1 : 1)) - wristRootGroup.scale.x) * 0.12;
+        }
+        if (state.type === 'shoulder' && shoulderPodGroup && shoulderCupSwivelGroup) {
+            shoulderPodGroup.position.x += ((state.shoulderSide * 0.36) - shoulderPodGroup.position.x) * 0.08;
+            const targetY = (state.shoulderSide === 1 ? 0 : Math.PI) + (state.shoulderSwiveled ? state.shoulderSide * 0.38 : 0);
+            state.shoulderSwivelAngle += (targetY - state.shoulderSwivelAngle) * 0.08;
+            shoulderCupSwivelGroup.rotation.y = state.shoulderSwivelAngle;
+        }
+    }
+
+    return { spawn, update, state };
+}
+`;
+
+            const textArea = document.createElement('textarea');
+            textArea.value = moduleCode;
+            textArea.style.position = 'fixed';
+            textArea.style.opacity = '0';
+            document.body.appendChild(textArea);
+            textArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textArea);
+            showExportToast('Copied JS Module + Functions!');
+        }
+
+        function updateTabStyles(activeKey) {
+            document.querySelectorAll('.coil-tab').forEach(btn => {
+                const key = btn.getAttribute('data-coil');
+                if (key === activeKey) {
+                    btn.className = "coil-tab flex-1 text-left px-3 py-2.5 rounded-xl text-xs font-semibold bg-blue-600 text-white shadow-sm transition-all flex items-center justify-between";
+                } else {
+                    btn.className = "coil-tab flex-1 text-left px-3 py-2.5 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 transition-all flex items-center justify-between";
+                }
+            });
+        }
+
+        function clearActiveCoil() {
+            while (activeCoilGroup.children.length > 0) {
+                activeCoilGroup.remove(activeCoilGroup.children[0]);
+            }
+            topShellGroup = null;
+            coilPodGroup = null;
+            anteriorHeadGroup = null;
+            neckFlapPivotGroup = null;
+            ankleDummyFootGroup = null;
+            ankleRootGroup = null;
+            elbowLeftSegments = [];
+            elbowRightSegments = [];
+            elbowRootGroup = null;
+            bodyMatMesh = null;
+            bodyMatOrigPos = null;
+            bodyUnderMesh = null;
+            bodyUnderOrigPos = null;
+            bodyMountedItems = [];
+            bodyFoldedStraps = [];
+            bodyExtendedStraps = [];
+            wristLeftDoorPivot = null;
+            wristRightDoorPivot = null;
+            wristRootGroup = null;
+            wristDummyHandGroup = null;
+            shoulderPodGroup = null;
+            shoulderCupSwivelGroup = null;
+        }
+
+        function loadCoil(type) {
+            currentCoilType = type;
+            clearActiveCoil();
+
+            document.getElementById('coilTitle').textContent = coilMetadata[type].title;
+            document.getElementById('coilDesc').textContent = coilMetadata[type].desc;
+
+            // Toggle sub-control visibility
+            document.getElementById('kneeControls').classList.toggle('hidden', type !== 'knee');
+            document.getElementById('headControls').classList.toggle('hidden', type !== 'head');
+            document.getElementById('ankleControls').classList.toggle('hidden', type !== 'ankle');
+            document.getElementById('elbowControls').classList.toggle('hidden', type !== 'elbow');
+            document.getElementById('bodyControls').classList.toggle('hidden', type !== 'body');
+            document.getElementById('wristControls').classList.toggle('hidden', type !== 'wrist');
+            document.getElementById('shoulderControls').classList.toggle('hidden', type !== 'shoulder');
+
+            // Reset states
+            isKneeShellOpen = false;
+            kneeShellAngle = 0;
+            kneeSlideSide = -1;
+            document.getElementById('toggleShellBtn').textContent = 'Open Top Shell';
+
+            isAnteriorHeadDetached = false;
+            anteriorHeadProgress = 0;
+            document.getElementById('toggleAnteriorHeadBtn').textContent = 'Detach Anterior Top';
+
+            isNeckFlapRaised = false;
+            neckFlapProgress = 0;
+            document.getElementById('toggleNeckFlapBtn').textContent = 'Lift Neck Flap';
+
+            isAnkleFootInserted = false;
+            ankleFootProgress = 0;
+            isLeftAnkle = false;
+            document.getElementById('toggleAnkleFootBtn').textContent = 'Slide Foot In';
+
+            isElbowUnwrapped = false;
+            elbowWrapProgress = 0;
+            isLeftElbow = false;
+            document.getElementById('toggleElbowWrapBtn').textContent = 'Unbuckle & Open';
+
+            isBodyArched = false;
+            bodyArchProgress = 0;
+            isBodyStrapsExtended = false;
+            bodyStrapProgress = 0;
+            document.getElementById('toggleBodyArchBtn').textContent = 'Drape Over Body';
+            document.getElementById('toggleBodyStrapsBtn').textContent = 'Extend Straps';
+
+            isWristHingeOpen = false;
+            wristHingeAngle = 0;
+            isLeftWrist = false;
+            isWristHandInserted = false;
+            wristHandProgress = 0;
+            document.getElementById('toggleWristHingeBtn').textContent = 'Open Clamshell';
+            document.getElementById('toggleWristHandBtn').textContent = 'Slide Hand In';
+
+            shoulderSlideSide = 1;
+            isShoulderSwiveled = false;
+            shoulderSwivelAngle = 0;
+
+            if (type === 'knee') {
+                activeCoilGroup.add(buildSmartFitKneeCoil());
+                controls.target.set(0, 0.45, 0);
+            } else if (type === 'head') {
+                activeCoilGroup.add(buildHeadNeckSpineCoil());
+                controls.target.set(0, 0.36, 0.05);
+            } else if (type === 'ankle') {
+                activeCoilGroup.add(buildFootAnkleCoil());
+                controls.target.set(0, 0.42, 0.05);
+            } else if (type === 'elbow') {
+                activeCoilGroup.add(buildElbowFlexCoil());
+                controls.target.set(0.05, 0.36, 0.05);
+            } else if (type === 'body') {
+                activeCoilGroup.add(buildBodyArrayCoil());
+                controls.target.set(0.05, 0.20, 0);
+            } else if (type === 'wrist') {
+                activeCoilGroup.add(buildWristCoil());
+                controls.target.set(-0.05, 0.38, 0.05);
+            } else if (type === 'shoulder') {
+                activeCoilGroup.add(buildShoulderCoil());
+                controls.target.set(0, 0.36, 0);
+            }
+        }
+
+        // =========================================================
+        // 1. SMART FIT KNEE COIL 3.0T
+        // =========================================================
+        function buildSmartFitKneeCoil() {
+            const root = new THREE.Group();
+
+            const whiteShellMat = new THREE.MeshStandardMaterial({
+                color: 0xf4f6f8,
+                roughness: 0.26,
+                metalness: 0.04
+            });
+            const innerGreyMat = new THREE.MeshStandardMaterial({
+                color: 0x94a3b8,
+                roughness: 0.55,
+                side: THREE.DoubleSide
+            });
+            const latchGreyMat = new THREE.MeshStandardMaterial({
+                color: 0x64748b,
+                roughness: 0.4
+            });
+            const trackRecessMat = new THREE.MeshStandardMaterial({
+                color: 0xdbe2ea,
+                roughness: 0.65
+            });
+            const darkHoleMat = new THREE.MeshBasicMaterial({
+                color: 0x334155
+            });
+
+            // Lateral Sliding Base Plate
+            const basePlate = new THREE.Mesh(
+                new THREE.BoxGeometry(1.75, 0.08, 1.18),
+                whiteShellMat
+            );
+            basePlate.position.y = 0.04;
+            basePlate.castShadow = true;
+            basePlate.receiveShadow = true;
+            root.add(basePlate);
+
+            const trackMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(1.42, 0.02, 0.78),
+                trackRecessMat
+            );
+            trackMesh.position.set(0, 0.082, 0);
+            root.add(trackMesh);
+
+            // Ruler alignment ticks
+            const rulerMat = new THREE.MeshBasicMaterial({ color: 0x64748b });
+            for (let i = -6; i <= 6; i++) {
+                const tick = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.01, 0.08), rulerMat);
+                tick.position.set(i * 0.1, 0.085, 0.48);
+                root.add(tick);
+            }
+
+            // Sliding Knee Coil Pod
+            coilPodGroup = new THREE.Group();
+            coilPodGroup.position.set(kneeSlideSide * 0.36, 0.46, 0);
+
+            const outerR = 0.46;
+            const innerR = 0.36;
+            const coilLen = 0.86;
+
+            // Pedestal Neck
+            const neckMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.56, 0.26, 0.80),
+                whiteShellMat
+            );
+            neckMesh.position.set(0, -0.27, 0);
+            neckMesh.castShadow = true;
+            coilPodGroup.add(neckMesh);
+
+            // Lower Half Cylinder Shell
+            const botOuter = new THREE.Mesh(
+                new THREE.CylinderGeometry(outerR, outerR, coilLen, 32, 1, true, Math.PI * 0.5, Math.PI),
+                whiteShellMat
+            );
+            botOuter.rotation.x = Math.PI / 2;
+            botOuter.rotation.y = Math.PI / 2;
+            botOuter.castShadow = true;
+            coilPodGroup.add(botOuter);
+
+            const botInner = new THREE.Mesh(
+                new THREE.CylinderGeometry(innerR, innerR, coilLen + 0.006, 32, 1, true, Math.PI * 0.5, Math.PI),
+                innerGreyMat
+            );
+            botInner.rotation.x = Math.PI / 2;
+            botInner.rotation.y = Math.PI / 2;
+            coilPodGroup.add(botInner);
+
+            // Lower Front & Back Rims
+            const botRimGeo = new THREE.RingGeometry(innerR, outerR, 32, 1, Math.PI, Math.PI);
+            const botFrontRim = new THREE.Mesh(botRimGeo, whiteShellMat);
+            botFrontRim.position.z = coilLen / 2;
+            coilPodGroup.add(botFrontRim);
+
+            const botBackRim = new THREE.Mesh(botRimGeo, whiteShellMat);
+            botBackRim.position.z = -coilLen / 2;
+            botBackRim.rotation.y = Math.PI;
+            coilPodGroup.add(botBackRim);
+
+            // Hinged Top Clamshell Group
+            topShellGroup = new THREE.Group();
+            topShellGroup.position.set(-outerR, 0, 0);
+
+            const topContainer = new THREE.Group();
+            topContainer.position.set(outerR, 0, 0);
+
+            const topOuter = new THREE.Mesh(
+                new THREE.CylinderGeometry(outerR, outerR, coilLen, 32, 1, true, -Math.PI * 0.5, Math.PI),
+                whiteShellMat
+            );
+            topOuter.rotation.x = Math.PI / 2;
+            topOuter.rotation.y = Math.PI / 2;
+            topOuter.castShadow = true;
+            topContainer.add(topOuter);
+
+            const topInner = new THREE.Mesh(
+                new THREE.CylinderGeometry(innerR, innerR, coilLen + 0.006, 32, 1, true, -Math.PI * 0.5, Math.PI),
+                innerGreyMat
+            );
+            topInner.rotation.x = Math.PI / 2;
+            topInner.rotation.y = Math.PI / 2;
+            topContainer.add(topInner);
+
+            const topRimGeo = new THREE.RingGeometry(innerR, outerR, 32, 1, 0, Math.PI);
+            const topFrontRim = new THREE.Mesh(topRimGeo, whiteShellMat);
+            topFrontRim.position.z = coilLen / 2;
+            topContainer.add(topFrontRim);
+
+            const topBackRim = new THREE.Mesh(topRimGeo, whiteShellMat);
+            topBackRim.position.z = -coilLen / 2;
+            topBackRim.rotation.y = Math.PI;
+            topContainer.add(topBackRim);
+
+            // Patella Inspection Hole & Alignment Crosshairs
+            const holeRing = new THREE.Mesh(
+                new THREE.TorusGeometry(0.11, 0.032, 16, 32),
+                whiteShellMat
+            );
+            holeRing.rotation.x = Math.PI / 2;
+            holeRing.position.set(0, outerR - 0.008, 0);
+            topContainer.add(holeRing);
+
+            const holeInner = new THREE.Mesh(
+                new THREE.CircleGeometry(0.092, 24),
+                darkHoleMat
+            );
+            holeInner.rotation.x = -Math.PI / 2;
+            holeInner.position.set(0, outerR + 0.006, 0);
+            topContainer.add(holeInner);
+
+            for (let zTick of [-0.24, 0.24]) {
+                const tick = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.01, 0.1), rulerMat);
+                tick.position.set(0, outerR + 0.003, zTick);
+                topContainer.add(tick);
+            }
+
+            // Side Release Latches
+            const rightLatch = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.36), latchGreyMat);
+            rightLatch.position.set(outerR + 0.01, 0.04, 0);
+            rightLatch.rotation.z = -0.15;
+            topContainer.add(rightLatch);
+
+            topShellGroup.add(topContainer);
+            coilPodGroup.add(topShellGroup);
+
+            // Left Hinge Latch
+            const leftLatch = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.36), latchGreyMat);
+            leftLatch.position.set(-outerR - 0.01, 0.02, 0);
+            leftLatch.rotation.z = 0.15;
+            coilPodGroup.add(leftLatch);
+
+            // Front Strain-Relief Boot & Coiled Cable
+            const bootMesh = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.045, 0.03, 0.18, 16),
+                latchGreyMat
+            );
+            bootMesh.rotation.x = Math.PI / 2.3;
+            bootMesh.position.set(0, -0.32, coilLen / 2 + 0.08);
+            coilPodGroup.add(bootMesh);
+
+            const curve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0, -0.35, coilLen / 2 + 0.15),
+                new THREE.Vector3(0.15, -0.40, coilLen / 2 + 0.45),
+                new THREE.Vector3(0.55, -0.42, coilLen / 2 + 0.35),
+                new THREE.Vector3(0.68, -0.45, 0.1)
+            ]);
+            const cableMesh = new THREE.Mesh(
+                new THREE.TubeGeometry(curve, 20, 0.022, 8, false),
+                latchGreyMat
+            );
+            coilPodGroup.add(cableMesh);
+
+            root.add(coilPodGroup);
+            return root;
+        }
+
+        // =========================================================
+        // 2. dSTREAM HEADNECK SPINE COIL (Sculpted Dome & Blue Spine)
+        // =========================================================
+        function buildHeadNeckSpineCoil() {
+            const root = new THREE.Group();
+
+            const whiteShellMat = new THREE.MeshStandardMaterial({
+                color: 0xf6f7f9,
+                roughness: 0.26,
+                metalness: 0.04
+            });
+            const spineBlueMat = new THREE.MeshStandardMaterial({
+                color: 0x8cc8eb,
+                roughness: 0.55,
+                metalness: 0.02
+            });
+            const bezelGreyMat = new THREE.MeshStandardMaterial({
+                color: 0x9ea4ac,
+                roughness: 0.42
+            });
+            const latchGreyMat = new THREE.MeshStandardMaterial({
+                color: 0x8d939b,
+                roughness: 0.38
+            });
+            const innerPaddingMat = new THREE.MeshStandardMaterial({
+                color: 0xd1d5db,
+                roughness: 0.65,
+                side: THREE.DoubleSide
+            });
+            const darkSlotMat = new THREE.MeshStandardMaterial({
+                color: 0x374151,
+                roughness: 0.75
+            });
+
+            // PART A: SKY-BLUE POSTERIOR SPINE BASE LAYER
+            const posteriorGroup = new THREE.Group();
+
+            // 1. Sculpted White Lower Housing (with smooth curved front-side apron skirt & vertical rib recesses)
+            const baseW = 1.18, baseD = 0.86, baseH = 0.28;
+            const lowerGeo = new THREE.BoxGeometry(baseW, baseH, baseD, 28, 8, 28);
+            const lPos = lowerGeo.attributes.position;
+            for (let i = 0; i < lPos.count; i++) {
+                let x = lPos.getX(i);
+                let y = lPos.getY(i) + baseH / 2; // 0 to baseH
+                let z = lPos.getZ(i);
+                const tY = y / baseH;
+
+                // Subtle upward taper
+                x *= (1.0 - tY * 0.03);
+                z *= (1.0 - tY * 0.025);
+
+                // Curve the front bottom edge smoothly forward to cradle the blue neck slope
+                if (z > baseD * 0.22) {
+                    const frontT = (z - baseD * 0.22) / (baseD * 0.28);
+                    z += Math.pow(frontT, 1.3) * (1 - tY * 0.65) * 0.17;
+                }
+
+                // Vertical molded rib channels on the white side walls
+                if (Math.abs(x) > baseW * 0.45 && y < baseH * 0.72) {
+                    for (let zRib of [-0.24, -0.04, 0.16]) {
+                        if (Math.abs(z - zRib) < 0.03) {
+                            x -= Math.sign(x) * 0.018;
+                        }
+                    }
+                }
+
+                lPos.setXYZ(i, x, y, z);
+            }
+            lowerGeo.computeVertexNormals();
+            const lowerBase = new THREE.Mesh(lowerGeo, whiteShellMat);
+            lowerBase.position.set(0, 0.01, -0.20);
+            lowerBase.castShadow = true;
+            lowerBase.receiveShadow = true;
+            posteriorGroup.add(lowerBase);
+
+            // 2. White Side Docking Plates with Center Rectangular Latch Notches
+            for (let side of [-1, 1]) {
+                // Main white docking plate sitting flush along the outer upper rail
+                const dockPlate = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.11, 0.085, 0.56),
+                    whiteShellMat
+                );
+                dockPlate.position.set(side * 0.535, 0.295, -0.18);
+                dockPlate.castShadow = true;
+                posteriorGroup.add(dockPlate);
+
+                // Inner white locking rail strip
+                const innerTrackBar = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.04, 0.035, 0.52),
+                    whiteShellMat
+                );
+                innerTrackBar.position.set(side * 0.485, 0.34, -0.18);
+                posteriorGroup.add(innerTrackBar);
+
+                // Dark longitudinal channel groove between outer docking plate and inner rail
+                const channelGroove = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.022, 0.03, 0.53),
+                    darkSlotMat
+                );
+                channelGroove.position.set(side * 0.515, 0.336, -0.18);
+                posteriorGroup.add(channelGroove);
+
+                // Center rectangular latch slot notch on top of the outer white plate
+                const centerNotch = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.042, 0.032, 0.085),
+                    darkSlotMat
+                );
+                centerNotch.position.set(side * 0.548, 0.338, -0.18);
+                posteriorGroup.add(centerNotch);
+            }
+
+            // 3. Single Seamless High-Resolution Sculpted Sky-Blue Posterior Spine Shell
+            // Replaces blocky bolsters/rings with one smooth continuous parametric surface
+            const blueW = 1.18;
+            const blueZMin = -0.64;
+            const blueZMax = 0.94;
+            const blueD = blueZMax - blueZMin; // 1.58
+            const blueThick = 0.044;
+
+            const smoothBlueGeo = new THREE.BoxGeometry(blueW, blueThick, blueD, 72, 2, 96);
+            const sbPos = smoothBlueGeo.attributes.position;
+
+            // Smoothstep helper for organic C2-continuous transitions
+            const smoothstep = (edge0, edge1, x) => {
+                const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+                return t * t * (3 - 2 * t);
+            };
+
+            for (let i = 0; i < sbPos.count; i++) {
+                let x = sbPos.getX(i);
+                const rawY = sbPos.getY(i); // -blueThick/2 to +blueThick/2
+                let z = sbPos.getZ(i) + (blueZMin + blueZMax) / 2; // -0.64 to +0.94
+
+                const absX = Math.abs(x);
+                const normX = x / (blueW / 2); // -1 to +1
+
+                // Softly round the four outer corners & bow the front spine apron lip
+                const rearCornerFactor = smoothstep(-0.42, -0.64, z) * smoothstep(0.42, 0.59, absX);
+                z += rearCornerFactor * 0.05;
+                x -= Math.sign(x) * rearCornerFactor * 0.04;
+
+                const frontLipCurve = smoothstep(0.25, 0.94, z);
+                z -= Math.pow(normX, 2) * 0.068 * frontLipCurve;
+
+                // Region A: Head & Neck Elevated Deck (z from -0.64 to +0.16)
+                // Smoothly drops along a graceful ski-jump curve into the Spine Apron (z > +0.08)
+                const neckDropT = smoothstep(-0.02, 0.44, z);
+                const deckHeight = 0.365 * (1 - neckDropT) + 0.042 * neckDropT;
+
+                // Region B: Deep Smooth Oval Head Basin (centered at x = 0, z = -0.22)
+                const rx = x / 0.39;
+                const rz = (z + 0.22) / 0.38;
+                const radialDist = Math.sqrt(rx * rx + rz * rz);
+                const basinBlend = 1 - smoothstep(0.48, 1.05, radialDist);
+
+                // Region C: Smooth Rear Crown U-Notch (at z < -0.38, |x| < 0.22)
+                const notchX = 1 - smoothstep(0.11, 0.23, absX);
+                const notchZ = smoothstep(-0.34, -0.58, z);
+                const rearNotchDrop = notchX * notchZ * 0.115;
+
+                // Region D: Gentle Concave Spine Apron Cupping (across X for z > 0.05)
+                const apronCup = Math.pow(normX, 2) * (0.045 + (1 - neckDropT) * 0.035) * smoothstep(-0.10, 0.25, z);
+
+                // Combine heights into one continuous, crease-free surface
+                let surfaceY = deckHeight - rearNotchDrop + apronCup;
+                const basinFloorY = 0.125;
+                surfaceY = surfaceY * (1 - basinBlend) + basinFloorY * basinBlend;
+
+                // Gently taper shell thickness at outer edges for a soft molded cushion rim
+                const edgeBevel = 1 - 0.35 * smoothstep(0.52, 0.59, absX) * smoothstep(0.84, 0.94, z);
+
+                sbPos.setXYZ(i, x, surfaceY + rawY * edgeBevel, z);
+            }
+
+            smoothBlueGeo.computeVertexNormals();
+            const smoothBlueShell = new THREE.Mesh(smoothBlueGeo, spineBlueMat);
+            smoothBlueShell.castShadow = true;
+            smoothBlueShell.receiveShadow = true;
+            posteriorGroup.add(smoothBlueShell);
+
+            root.add(posteriorGroup);
+
+            // PART B: DETACHABLE SCULPTED WHITE ANTERIOR HEAD DOME & NECK/CHEST BRIDGE
+            anteriorHeadGroup = new THREE.Group();
+
+            // 1. Main Sculpted White Anterior Dome Shell (Hollow vaulted hood with flared side skirts & top vision cutout)
+            const hoodW = 1.08, hoodD = 0.80, hoodH = 0.45;
+            const outerDomeGeo = new THREE.BoxGeometry(hoodW, hoodH, hoodD, 40, 20, 32);
+            const odPos = outerDomeGeo.attributes.position;
+            for (let i = 0; i < odPos.count; i++) {
+                let x = odPos.getX(i);
+                let y = odPos.getY(i) + hoodH / 2; // 0 to hoodH
+                let z = odPos.getZ(i);
+                const nx = x / (hoodW / 2); // -1 to +1
+                const nz = z / (hoodD / 2); // -1 to +1
+                const ny = y / hoodH;       // 0 to 1
+
+                // Smoothly vault the upper crown into an ergonomic rounded arch
+                const archDrop = Math.pow(Math.abs(nx), 2.15) * 0.22;
+                const rearSlope = nz < -0.25 ? Math.pow((-nz - 0.25) / 0.75, 1.7) * 0.08 : 0;
+                const frontSlope = nz > 0.35 ? Math.pow((nz - 0.35) / 0.65, 1.6) * 0.045 : 0;
+
+                if (y > hoodH * 0.35) {
+                    y -= (archDrop + rearSlope + frontSlope) * Math.pow((y - hoodH * 0.35) / (hoodH * 0.65), 0.85);
+                }
+
+                // Taper upper width inward while flaring the lower docking skirts outward
+                const widthScale = 1.04 - Math.pow(ny, 1.35) * 0.13;
+                x *= widthScale;
+
+                // Softly round the rear corners
+                if (nz < -0.45) {
+                    const backPull = Math.pow((-nz - 0.45) / 0.55, 2) * Math.pow(Math.abs(nx), 2) * 0.08;
+                    z += backPull;
+                    x -= Math.sign(x) * backPull * 0.7;
+                }
+
+                // Carve an authentic recessed open vision window bowl in the top crown
+                const inWinX = Math.abs(x) < 0.17;
+                const inWinZ = z > -0.20 && z < 0.16;
+                if (ny > 0.75 && inWinX && inWinZ) {
+                    y -= 0.16;
+                }
+
+                odPos.setXYZ(i, x, y, z);
+            }
+            outerDomeGeo.computeVertexNormals();
+
+            const anteriorDomeMesh = new THREE.Mesh(outerDomeGeo, whiteShellMat);
+            anteriorDomeMesh.position.set(0, 0.34, -0.18);
+            anteriorDomeMesh.castShadow = true;
+            anteriorDomeMesh.receiveShadow = true;
+            anteriorHeadGroup.add(anteriorDomeMesh);
+
+            // Inner grey padded dome ceiling liner & dark vision cutout interior
+            const innerDomeLiner = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.41, 0.44, 0.74, 28, 1, true, -Math.PI * 0.5, Math.PI),
+                innerPaddingMat
+            );
+            innerDomeLiner.rotation.x = Math.PI / 2;
+            innerDomeLiner.rotation.y = Math.PI / 2;
+            innerDomeLiner.position.set(0, 0.35, -0.18);
+            anteriorHeadGroup.add(innerDomeLiner);
+
+            // 2. Side Release Latches & Recessed Pivot Pockets along Lower Docking Seam
+            for (let side of [-1, 1]) {
+                // Prominent rectangular grey release latch on the lower side skirt
+                const releaseLatch = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.065, 0.095, 0.35),
+                    latchGreyMat
+                );
+                releaseLatch.position.set(side * 0.562, 0.39, -0.20);
+                releaseLatch.rotation.z = -side * 0.06;
+                releaseLatch.castShadow = true;
+                anteriorHeadGroup.add(releaseLatch);
+
+                // Subtle white stepped docking trim frame surrounding the grey latch
+                const latchTrim = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.03, 0.125, 0.42),
+                    whiteShellMat
+                );
+                latchTrim.position.set(side * 0.545, 0.39, -0.20);
+                anteriorHeadGroup.add(latchTrim);
+
+                // Dark recessed pivot slot on the front-side cheek where the U-shaped bridge arm emerges
+                const pivotPocket = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.045, 0.135, 0.078),
+                    darkSlotMat
+                );
+                pivotPocket.position.set(side * 0.525, 0.455, 0.19);
+                anteriorHeadGroup.add(pivotPocket);
+            }
+
+            // 3. Sculpted Grey Top Vision Window Surround (Flush curved bezel framing the open top window)
+            const bezelOuterW = 0.54, bezelOuterD = 0.52, bezelR = 0.12;
+            const bezelShape = new THREE.Shape();
+            bezelShape.moveTo(-bezelOuterW / 2 + bezelR, -bezelOuterD / 2);
+            bezelShape.lineTo(bezelOuterW / 2 - bezelR, -bezelOuterD / 2);
+            bezelShape.quadraticCurveTo(bezelOuterW / 2, -bezelOuterD / 2, bezelOuterW / 2, -bezelOuterD / 2 + bezelR);
+            bezelShape.lineTo(bezelOuterW / 2, bezelOuterD / 2 - bezelR);
+            bezelShape.quadraticCurveTo(bezelOuterW / 2, bezelOuterD / 2, bezelOuterW / 2 - bezelR, bezelOuterD / 2);
+            bezelShape.lineTo(-bezelOuterW / 2 + bezelR, bezelOuterD / 2);
+            bezelShape.quadraticCurveTo(-bezelOuterW / 2, bezelOuterD / 2, -bezelOuterW / 2, bezelOuterD / 2 - bezelR);
+            bezelShape.lineTo(-bezelOuterW / 2, -bezelOuterD / 2 + bezelR);
+            bezelShape.quadraticCurveTo(-bezelOuterW / 2, -bezelOuterD / 2, -bezelOuterW / 2 + bezelR, -bezelOuterD / 2);
+
+            const winW = 0.30, winD = 0.32, winR = 0.075;
+            const winHole = new THREE.Path();
+            winHole.moveTo(-winW / 2 + winR, -winD / 2);
+            winHole.lineTo(winW / 2 - winR, -winD / 2);
+            winHole.quadraticCurveTo(winW / 2, -winD / 2, winW / 2, -winD / 2 + winR);
+            winHole.lineTo(winW / 2, winD / 2 - winR);
+            winHole.quadraticCurveTo(winW / 2, winD / 2, winW / 2 - winR, winD / 2);
+            winHole.lineTo(-winW / 2 + winR, winD / 2);
+            winHole.quadraticCurveTo(-winW / 2, winD / 2, -winW / 2, winD / 2 - winR);
+            winHole.lineTo(-winW / 2, -winD / 2 + winR);
+            winHole.quadraticCurveTo(-winW / 2, -winD / 2, -winW / 2 + winR, -winD / 2);
+            bezelShape.holes.push(winHole);
+
+            const bezelGeo = new THREE.ExtrudeGeometry(bezelShape, {
+                depth: 0.042,
+                bevelEnabled: true,
+                bevelSegments: 5,
+                steps: 1,
+                bevelSize: 0.022,
+                bevelThickness: 0.018
+            });
+            bezelGeo.rotateX(Math.PI / 2);
+            const bPos = bezelGeo.attributes.position;
+            for (let i = 0; i < bPos.count; i++) {
+                const bx = bPos.getX(i);
+                const by = bPos.getY(i);
+                const bz = bPos.getZ(i);
+                const curveDrop = Math.pow(bx / 0.31, 2) * 0.068 + (bz < -0.1 ? Math.pow((-bz - 0.1) / 0.2, 1.6) * 0.018 : 0);
+                bPos.setY(i, by - curveDrop);
+            }
+            bezelGeo.computeVertexNormals();
+
+            const greyCrownSurround = new THREE.Mesh(bezelGeo, bezelGreyMat);
+            greyCrownSurround.position.set(0, 0.785, -0.17);
+            greyCrownSurround.castShadow = true;
+            anteriorHeadGroup.add(greyCrownSurround);
+
+            // White contoured front visor brow wrapping ahead of the grey crown surround
+            const frontBrowCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-0.46, 0.56, 0.18),
+                new THREE.Vector3(-0.30, 0.72, 0.14),
+                new THREE.Vector3(0.0, 0.77, 0.11),
+                new THREE.Vector3(0.30, 0.72, 0.14),
+                new THREE.Vector3(0.46, 0.56, 0.18)
+            ]);
+            const frontBrowGeo = new THREE.TubeGeometry(frontBrowCurve, 32, 0.038, 12, false);
+            frontBrowGeo.scale(1.0, 0.85, 1.25);
+            const frontBrowMesh = new THREE.Mesh(frontBrowGeo, whiteShellMat);
+            frontBrowMesh.castShadow = true;
+            anteriorHeadGroup.add(frontBrowMesh);
+
+            // 4. Articulated Sweeping U-Shaped Chin/Neck Arch & Sculpted White Chest Pad
+            neckFlapPivotGroup = new THREE.Group();
+            neckFlapPivotGroup.position.set(0, 0.45, 0.19);
+
+            // Smooth U-shaped white bridge arm emerging from left & right side pockets and arching over the neck
+            const archCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-0.525, 0.01, 0.0),
+                new THREE.Vector3(-0.495, -0.05, 0.17),
+                new THREE.Vector3(-0.36, 0.16, 0.30),
+                new THREE.Vector3(0.0, 0.25, 0.36),
+                new THREE.Vector3(0.36, 0.16, 0.30),
+                new THREE.Vector3(0.495, -0.05, 0.17),
+                new THREE.Vector3(0.525, 0.01, 0.0)
+            ]);
+            const bridgeArmGeo = new THREE.TubeGeometry(archCurve, 44, 0.036, 14, false);
+            bridgeArmGeo.scale(1.0, 1.20, 0.88);
+            const bridgeArmMesh = new THREE.Mesh(bridgeArmGeo, whiteShellMat);
+            bridgeArmMesh.castShadow = true;
+            neckFlapPivotGroup.add(bridgeArmMesh);
+
+            // Two recessed inner screw/hinge bosses connecting the upper bridge arch to the chest pad
+            for (let side of [-1, 1]) {
+                const hangerStrut = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.038, 0.11, 0.055),
+                    whiteShellMat
+                );
+                hangerStrut.position.set(side * 0.23, 0.11, 0.33);
+                hangerStrut.rotation.z = side * 0.14;
+                neckFlapPivotGroup.add(hangerStrut);
+
+                const pivotBolt = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.012, 0.012, 0.045, 12),
+                    darkSlotMat
+                );
+                pivotBolt.rotation.z = Math.PI / 2;
+                pivotBolt.position.set(side * 0.23, 0.14, 0.33);
+                neckFlapPivotGroup.add(pivotBolt);
+            }
+
+            // Anatomically Sculpted White Chest Pad with double-layered bevel edge
+            const padW = 0.64, padD = 0.48, padH = 0.048;
+            const chestPadGeo = new THREE.BoxGeometry(padW, padH, padD, 32, 4, 24);
+            const cpPos = chestPadGeo.attributes.position;
+            for (let i = 0; i < cpPos.count; i++) {
+                let cx = cpPos.getX(i);
+                let cy = cpPos.getY(i);
+                let cz = cpPos.getZ(i);
+                const nx = cx / (padW / 2);
+                const nz = cz / (padD / 2);
+
+                // Gentle sternum arch across X & slight upward flare at the front lip (+Z)
+                const archX = Math.cos(nx * (Math.PI / 2)) * 0.046;
+                const lipCurveZ = nz > 0.35 ? Math.pow((nz - 0.35) / 0.65, 1.8) * 0.032 : 0;
+
+                // Softly round the four outer corners of the chest pad
+                const cornerPull = Math.pow(Math.abs(nx), 3) * Math.pow(Math.abs(nz), 3) * 0.055;
+                cx -= Math.sign(cx) * cornerPull;
+                cz -= Math.sign(cz) * cornerPull;
+
+                cpPos.setXYZ(i, cx, cy + archX + lipCurveZ, cz);
+            }
+            chestPadGeo.computeVertexNormals();
+
+            const chestPadMesh = new THREE.Mesh(chestPadGeo, whiteShellMat);
+            chestPadMesh.position.set(0, 0.035, 0.50);
+            chestPadMesh.rotation.x = 0.05;
+            chestPadMesh.castShadow = true;
+            chestPadMesh.receiveShadow = true;
+            neckFlapPivotGroup.add(chestPadMesh);
+
+            // Subtle lower contoured sub-plate under the chest pad (seen in profile)
+            const subPlateMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(padW * 0.88, 0.024, padD * 0.80),
+                innerPaddingMat
+            );
+            subPlateMesh.position.set(0, 0.012, 0.47);
+            subPlateMesh.rotation.x = 0.05;
+            neckFlapPivotGroup.add(subPlateMesh);
+
+            // Start in the lowered scanning position matching the reference image
+            neckFlapPivotGroup.rotation.x = 0;
+
+            anteriorHeadGroup.add(neckFlapPivotGroup);
+            root.add(anteriorHeadGroup);
+
+            return root;
+        }
+
+        // =========================================================
+        // 3. dSTREAM FOOTANKLE 8CH COIL (One-Piece Ski-Boot Housing)
+        // =========================================================
+        function buildFootAnkleCoil() {
+            ankleRootGroup = new THREE.Group();
+
+            const cushionGreyMat = new THREE.MeshStandardMaterial({
+                color: 0xbec3ca,
+                roughness: 0.72
+            });
+            const whiteBootMat = new THREE.MeshStandardMaterial({
+                color: 0xf4f5f7,
+                roughness: 0.28,
+                metalness: 0.04
+            });
+            const handleGreyMat = new THREE.MeshStandardMaterial({
+                color: 0x9ca3af,
+                roughness: 0.42
+            });
+            const innerLinerMat = new THREE.MeshStandardMaterial({
+                color: 0x94a3b8,
+                roughness: 0.65,
+                side: THREE.DoubleSide
+            });
+
+            // PART A: WIDE GREY CONTOURED BASE PAD WITH CONTRALATERAL LEG TROUGH
+            const baseUnderFrame = new THREE.Mesh(
+                new THREE.BoxGeometry(1.52, 0.09, 1.08),
+                whiteBootMat
+            );
+            baseUnderFrame.position.set(0, 0.045, 0);
+            baseUnderFrame.castShadow = true;
+            baseUnderFrame.receiveShadow = true;
+            ankleRootGroup.add(baseUnderFrame);
+
+            const sideLatch = new THREE.Mesh(
+                new THREE.BoxGeometry(0.06, 0.08, 0.42),
+                whiteBootMat
+            );
+            sideLatch.position.set(-0.78, 0.07, 0.05);
+            ankleRootGroup.add(sideLatch);
+
+            // Sculpted grey base cushion with sunken contralateral leg trough on left (x = -0.36)
+            const padGeo = new THREE.BoxGeometry(1.66, 0.09, 1.24, 44, 2, 24);
+            const pPos = padGeo.attributes.position;
+            for (let i = 0; i < pPos.count; i++) {
+                const x = pPos.getX(i);
+                const z = pPos.getZ(i);
+                const normX = x / 0.83;
+
+                // Gentle rocker curve from left to right
+                let yOffset = Math.pow(normX, 2) * 0.04;
+
+                // Contralateral leg-rest trough on the left side (x around -0.36)
+                const distFromTrough = Math.abs(x + 0.36);
+                if (distFromTrough < 0.28) {
+                    const troughDepth = Math.cos((distFromTrough / 0.28) * (Math.PI / 2)) * 0.055;
+                    yOffset -= troughDepth;
+                } else if (distFromTrough < 0.42) {
+                    // Raised cushion bolsters flanking the leg trough
+                    const bolster = Math.sin(((distFromTrough - 0.28) / 0.14) * Math.PI) * 0.045;
+                    yOffset += bolster;
+                }
+
+                // Slight front lip curve
+                if (z > 0.48) {
+                    yOffset -= ((z - 0.48) / 0.14) * 0.025;
+                }
+
+                pPos.setY(i, pPos.getY(i) + 0.11 + yOffset);
+            }
+            padGeo.computeVertexNormals();
+            const greyPadMesh = new THREE.Mesh(padGeo, cushionGreyMat);
+            greyPadMesh.castShadow = true;
+            greyPadMesh.receiveShadow = true;
+            ankleRootGroup.add(greyPadMesh);
+
+            // PART B: FIXED ONE-PIECE RIGID SKI-BOOT HOUSING WITH TRUE HOLLOW U-PORTAL
+            const bootX = 0.28;
+            const ankleBootHousing = new THREE.Group();
+            ankleBootHousing.position.set(bootX, 0.15, -0.05);
+
+            // Build hollow L-shaped ski-boot shell (Side walls + Rear heel wall + Front upper bridge + Top toe tower)
+            // so the front lower U-arch is a true open tunnel!
+            const bootW = 0.56, bootD = 0.68, bootH = 0.78;
+            const portalW = 0.34, portalH = 0.27;
+            const wallThick = 0.11;
+
+            const darkInteriorMat = new THREE.MeshStandardMaterial({
+                color: 0x1e293b,
+                roughness: 0.85,
+                side: THREE.DoubleSide
+            });
+
+            // 1. Left & Right Lower Side Pillars flanking the open front U-portal
+            for (let side of [-1, 1]) {
+                const sidePillar = new THREE.Mesh(
+                    new THREE.BoxGeometry(wallThick, portalH + 0.04, bootD),
+                    whiteBootMat
+                );
+                sidePillar.position.set(side * (bootW / 2 - wallThick / 2), (portalH + 0.04) / 2, 0);
+                sidePillar.castShadow = true;
+                sidePillar.receiveShadow = true;
+                ankleBootHousing.add(sidePillar);
+
+                // Inner grey side wall lining inside the tunnel
+                const innerWall = new THREE.Mesh(
+                    new THREE.PlaneGeometry(bootD - 0.14, portalH),
+                    innerLinerMat
+                );
+                innerWall.rotation.y = side * (Math.PI / 2);
+                innerWall.position.set(side * (portalW / 2), portalH / 2, 0.04);
+                ankleBootHousing.add(innerWall);
+            }
+
+            // 2. Arched Front Portal Rim Frame (creates the crisp rounded archway above the open hole)
+            const archFrameShape = new THREE.Shape();
+            archFrameShape.moveTo(-bootW / 2, 0);
+            archFrameShape.lineTo(-bootW / 2, portalH + 0.06);
+            archFrameShape.lineTo(bootW / 2, portalH + 0.06);
+            archFrameShape.lineTo(bootW / 2, 0);
+            archFrameShape.lineTo(portalW / 2, 0);
+            archFrameShape.lineTo(portalW / 2, portalH - 0.14);
+            archFrameShape.absarc(0, portalH - 0.14, portalW / 2, 0, Math.PI, false);
+            archFrameShape.lineTo(-portalW / 2, 0);
+            archFrameShape.closePath();
+
+            const archFrameGeo = new THREE.ExtrudeGeometry(archFrameShape, {
+                depth: 0.24,
+                bevelEnabled: true,
+                bevelSegments: 3,
+                steps: 1,
+                bevelSize: 0.015,
+                bevelThickness: 0.015
+            });
+            const archFrameMesh = new THREE.Mesh(archFrameGeo, whiteBootMat);
+            archFrameMesh.position.set(0, 0, bootD / 2 - 0.24);
+            archFrameMesh.castShadow = true;
+            ankleBootHousing.add(archFrameMesh);
+
+            // Inner dark/grey tunnel ceiling lining under the front arch
+            const archCeiling = new THREE.Mesh(
+                new THREE.CylinderGeometry(portalW / 2, portalW / 2, 0.26, 20, 1, true, -Math.PI / 2, Math.PI),
+                innerLinerMat
+            );
+            archCeiling.rotation.x = Math.PI / 2;
+            archCeiling.rotation.y = Math.PI / 2;
+            archCeiling.position.set(0, portalH - 0.14, bootD / 2 - 0.12);
+            ankleBootHousing.add(archCeiling);
+
+            // 3. Rear Heel Wall & Deep Interior Cavity Backplate
+            const rearWall = new THREE.Mesh(
+                new THREE.BoxGeometry(bootW, portalH + 0.06, 0.16),
+                whiteBootMat
+            );
+            rearWall.position.set(0, (portalH + 0.06) / 2, -bootD / 2 + 0.08);
+            rearWall.castShadow = true;
+            ankleBootHousing.add(rearWall);
+
+            const innerHeelCup = new THREE.Mesh(
+                new THREE.BoxGeometry(portalW, portalH, 0.04),
+                darkInteriorMat
+            );
+            innerHeelCup.position.set(0, portalH / 2, -bootD / 2 + 0.17);
+            ankleBootHousing.add(innerHeelCup);
+
+            // 4. Upper Tapered Toe Tower (rising cleanly above the front entry tunnel)
+            const towerBaseY = portalH + 0.04;
+            const towerH = bootH - towerBaseY;
+            const towerGeo = new THREE.BoxGeometry(bootW, towerH, bootD - 0.08, 20, 16, 20);
+            const tp = towerGeo.attributes.position;
+            for (let i = 0; i < tp.count; i++) {
+                let x = tp.getX(i);
+                let y = tp.getY(i) + towerH / 2; // 0 to towerH
+                let z = tp.getZ(i);
+                const t = y / towerH;
+
+                const scaleX = 1.0 - t * 0.26;
+                const scaleZ = 1.0 - t * 0.24;
+                x *= scaleX;
+                z = z * scaleZ - t * 0.06;
+
+                const cornerPull = Math.pow(Math.abs(x / (bootW * 0.5 * scaleX)), 3) * Math.pow(Math.abs(z / ((bootD - 0.08) * 0.5 * scaleZ)), 3) * 0.045;
+                x -= Math.sign(x) * cornerPull;
+                z -= Math.sign(z) * cornerPull;
+
+                tp.setXYZ(i, x, y, z);
+            }
+            towerGeo.computeVertexNormals();
+            const upperTowerMesh = new THREE.Mesh(towerGeo, whiteBootMat);
+            upperTowerMesh.position.set(0, towerBaseY, -0.04);
+            upperTowerMesh.castShadow = true;
+            upperTowerMesh.receiveShadow = true;
+            ankleBootHousing.add(upperTowerMesh);
+
+            // Heel bed pad inside the open front tunnel floor
+            const heelPad = new THREE.Mesh(
+                new THREE.BoxGeometry(portalW - 0.02, 0.03, bootD - 0.16),
+                innerLinerMat
+            );
+            heelPad.position.set(0, 0.015, 0.02);
+            ankleBootHousing.add(heelPad);
+
+            // Top toe inspection opening & grey collar rim
+            const topRimShape = new THREE.Shape();
+            const trW = 0.34, trD = 0.38, trR = 0.08;
+            topRimShape.moveTo(-trW/2 + trR, -trD/2);
+            topRimShape.lineTo(trW/2 - trR, -trD/2);
+            topRimShape.quadraticCurveTo(trW/2, -trD/2, trW/2, -trD/2 + trR);
+            topRimShape.lineTo(trW/2, trD/2 - trR);
+            topRimShape.quadraticCurveTo(trW/2, trD/2, trW/2 - trR, trD/2);
+            topRimShape.lineTo(-trW/2 + trR, trD/2);
+            topRimShape.quadraticCurveTo(-trW/2, trD/2, -trW/2, trD/2 - trR);
+            topRimShape.lineTo(-trW/2, -trD/2 + trR);
+            topRimShape.quadraticCurveTo(-trW/2, -trD/2, -trW/2 + trR, -trD/2);
+
+            const topHole = new THREE.Path();
+            topHole.moveTo(-0.12, -0.14);
+            topHole.lineTo(0.12, -0.14);
+            topHole.lineTo(0.12, 0.14);
+            topHole.lineTo(-0.12, 0.14);
+            topHole.closePath();
+            topRimShape.holes.push(topHole);
+
+            const topRimGeo = new THREE.ExtrudeGeometry(topRimShape, {
+                depth: 0.035,
+                bevelEnabled: true,
+                bevelSegments: 2,
+                steps: 1,
+                bevelSize: 0.012,
+                bevelThickness: 0.012
+            });
+            topRimGeo.rotateX(Math.PI / 2);
+            const topRimMesh = new THREE.Mesh(topRimGeo, handleGreyMat);
+            topRimMesh.position.set(0, bootH + 0.015, -0.06);
+            ankleBootHousing.add(topRimMesh);
+
+            const topOpeningDark = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.24, 0.28),
+                innerLinerMat
+            );
+            topOpeningDark.rotation.x = -Math.PI / 2;
+            topOpeningDark.position.set(0, bootH + 0.005, -0.06);
+            ankleBootHousing.add(topOpeningDark);
+
+            // Curved grey front carry/alignment handle
+            const handleCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0, 0.70, 0.20),
+                new THREE.Vector3(0, 0.52, 0.34),
+                new THREE.Vector3(0, 0.30, 0.33)
+            ]);
+            const handleMesh = new THREE.Mesh(
+                new THREE.TubeGeometry(handleCurve, 24, 0.04, 14, false),
+                handleGreyMat
+            );
+            handleMesh.castShadow = true;
+            ankleBootHousing.add(handleMesh);
+
+            ankleRootGroup.add(ankleBootHousing);
+
+            // Dummy Patient Lower Leg & Foot for Slip-In Preview
+            ankleDummyFootGroup = new THREE.Group();
+            ankleDummyFootGroup.position.set(bootX, 0.32, 0.92);
+            ankleDummyFootGroup.visible = false;
+
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xfcd34d, roughness: 0.5 });
+            const sockMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.7 });
+
+            const calfMesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.95), skinMat);
+            calfMesh.position.set(0, 0, 0.38);
+            calfMesh.castShadow = true;
+            ankleDummyFootGroup.add(calfMesh);
+
+            const footMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.52, 0.24), sockMat);
+            footMesh.position.set(0, 0.16, -0.05);
+            footMesh.castShadow = true;
+            ankleDummyFootGroup.add(footMesh);
+
+            ankleRootGroup.add(ankleDummyFootGroup);
+            return ankleRootGroup;
+        }
+
+        // =========================================================
+        // 4. dSTREAM FLEX EXTREMITY / ELBOW COIL (Circular / V-Cradle)
+        // =========================================================
+        function buildElbowFlexCoil() {
+            elbowRootGroup = new THREE.Group();
+
+            const wedgeGreyMat = new THREE.MeshStandardMaterial({
+                color: 0xd1d5db,
+                roughness: 0.62
+            });
+            const sleeveCreamMat = new THREE.MeshStandardMaterial({
+                color: 0xf3f2ed,
+                roughness: 0.38
+            });
+            const innerPadGreyMat = new THREE.MeshStandardMaterial({
+                color: 0xbec3ca,
+                roughness: 0.72
+            });
+            const strapWhiteMat = new THREE.MeshStandardMaterial({
+                color: 0xf8fafc,
+                roughness: 0.55
+            });
+            const buckleBlackMat = new THREE.MeshStandardMaterial({
+                color: 0x1f2937,
+                roughness: 0.35
+            });
+
+            // PART A: CURVED PATIENT SUPPORT WEDGE WITH RECESSED COIL CHANNEL
+            const wedgeW = 1.65;
+            const wedgeD = 1.18;
+            const wedgeGeo = new THREE.BoxGeometry(wedgeW, 0.26, wedgeD, 36, 4, 16);
+            const wPos = wedgeGeo.attributes.position;
+            const channelCenterX = 0.36;
+            const channelHalfW = 0.24;
+
+            for (let i = 0; i < wPos.count; i++) {
+                const x = wPos.getX(i);
+                const y = wPos.getY(i);
+                const normX = x / (wedgeW / 2);
+
+                // Curved underside arch to sit flush on curved MRI table
+                const bottomArch = (1 - normX * normX) * 0.12;
+                let newY = y + 0.14 + bottomArch;
+
+                // Recessed channel along right side (around x = 0.36) for top surface vertices
+                if (y > 0 && Math.abs(x - channelCenterX) < channelHalfW) {
+                    newY -= 0.085;
+                }
+                wPos.setY(i, newY);
+            }
+            wedgeGeo.computeVertexNormals();
+            const wedgeMesh = new THREE.Mesh(wedgeGeo, wedgeGreyMat);
+            wedgeMesh.castShadow = true;
+            wedgeMesh.receiveShadow = true;
+            elbowRootGroup.add(wedgeMesh);
+
+            // PART B: FIXED BOTTOM CRADLE & EXTENDED FOREARM REST TONGUE
+            const sleeveGroup = new THREE.Group();
+            sleeveGroup.position.set(channelCenterX, 0.19, -0.05);
+
+            const outerR = 0.25;
+            const innerR = 0.21;
+            const sleeveLen = 0.86;
+            const cylCenterY = 0.26;
+
+            // Fixed lower rigid cradle base sitting in the wedge recess
+            const basePedestal = new THREE.Mesh(
+                new THREE.BoxGeometry(0.42, 0.11, sleeveLen),
+                sleeveCreamMat
+            );
+            basePedestal.position.set(0, 0.055, 0);
+            basePedestal.castShadow = true;
+            sleeveGroup.add(basePedestal);
+
+            // Bottom U-shaped rigid arc & grey padded trough
+            const botArcOuter = new THREE.Mesh(
+                new THREE.CylinderGeometry(outerR, outerR, sleeveLen, 24, 1, true, Math.PI * 0.67, Math.PI * 0.66),
+                sleeveCreamMat
+            );
+            botArcOuter.rotation.x = Math.PI / 2;
+            botArcOuter.rotation.y = Math.PI / 2;
+            botArcOuter.position.set(0, cylCenterY, 0);
+            sleeveGroup.add(botArcOuter);
+
+            const botArcInner = new THREE.Mesh(
+                new THREE.CylinderGeometry(innerR, innerR, sleeveLen + 0.004, 24, 1, true, Math.PI * 0.67, Math.PI * 0.66),
+                innerPadGreyMat
+            );
+            botArcInner.rotation.x = Math.PI / 2;
+            botArcInner.rotation.y = Math.PI / 2;
+            botArcInner.position.set(0, cylCenterY, 0);
+            sleeveGroup.add(botArcInner);
+
+            // Extended Forearm Rest Tongue protruding out the front of the tunnel
+            const tongueBase = new THREE.Mesh(
+                new THREE.BoxGeometry(0.32, 0.08, 0.34),
+                sleeveCreamMat
+            );
+            tongueBase.position.set(0, 0.045, sleeveLen / 2 + 0.14);
+            tongueBase.castShadow = true;
+            sleeveGroup.add(tongueBase);
+
+            const tonguePad = new THREE.Mesh(
+                new THREE.BoxGeometry(0.30, 0.035, 0.34),
+                innerPadGreyMat
+            );
+            tonguePad.position.set(0, 0.088, sleeveLen / 2 + 0.14);
+            sleeveGroup.add(tonguePad);
+
+            // PART C: ARTICULATED MULTI-SEGMENT FLEX WINGS (Seamless overlapping cylinder when buckled, V-cradle when unbuckled)
+            elbowLeftSegments = [];
+            elbowRightSegments = [];
+
+            function buildArticulatedFlexWing(sideSign) {
+                const segCount = 6;
+                // Slightly larger arc on the outer overlapping wing (-1) so it overlaps cleanly over the inner wing (+1)
+                const totalArc = sideSign === -1 ? 2.26 : 2.02;
+                const segArc = totalArc / segCount;
+                const radiusOffset = sideSign === -1 ? outerR + 0.012 : outerR;
+                const segLen = segArc * radiusOffset;
+                const wallThick = 0.032;
+
+                const baseAngle = sideSign * 0.54;
+                let parentNode = sleeveGroup;
+                const segmentsList = [];
+
+                for (let idx = 0; idx < segCount; idx++) {
+                    const segPivot = new THREE.Group();
+
+                    if (idx === 0) {
+                        const px = Math.sin(baseAngle) * radiusOffset;
+                        const py = cylCenterY - Math.cos(baseAngle) * radiusOffset;
+                        segPivot.position.set(px, py, 0);
+                        segPivot.rotation.z = sideSign * 0.54;
+                    } else {
+                        segPivot.position.set(0, segLen, 0);
+                    }
+
+                    // Cream outer flexible shell segment
+                    const outerSeg = new THREE.Mesh(
+                        new THREE.BoxGeometry(wallThick, segLen + 0.014, sleeveLen),
+                        sleeveCreamMat
+                    );
+                    outerSeg.position.set(sideSign * (wallThick * 0.5), segLen * 0.5, 0);
+                    outerSeg.castShadow = true;
+                    segPivot.add(outerSeg);
+
+                    // Longitudinal molded exterior rib ridge along each segment (matches reference image)
+                    if (idx >= 1 && idx <= 4) {
+                        const outerRib = new THREE.Mesh(
+                            new THREE.CylinderGeometry(0.008, 0.008, sleeveLen - 0.04, 8),
+                            sleeveCreamMat
+                        );
+                        outerRib.rotation.x = Math.PI / 2;
+                        outerRib.position.set(sideSign * (wallThick + 0.002), segLen * 0.5, 0);
+                        segPivot.add(outerRib);
+                    }
+
+                    // Soft grey padded inner liner with horizontal cushion rib
+                    const innerSeg = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.018, segLen + 0.012, sleeveLen - 0.012),
+                        innerPadGreyMat
+                    );
+                    innerSeg.position.set(-sideSign * 0.008, segLen * 0.5, 0);
+                    segPivot.add(innerSeg);
+
+                    const cushionRib = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.0085, 0.0085, sleeveLen - 0.03, 10),
+                        innerPadGreyMat
+                    );
+                    cushionRib.rotation.x = Math.PI / 2;
+                    cushionRib.position.set(-sideSign * 0.016, segLen * 0.5, 0);
+                    segPivot.add(cushionRib);
+
+                    // Rolled grey edge trim along front and back cuffs
+                    const cuffFront = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.022, 0.022, segLen + 0.014, 10),
+                        innerPadGreyMat
+                    );
+                    cuffFront.position.set(0, segLen * 0.5, sleeveLen / 2);
+                    segPivot.add(cuffFront);
+
+                    const cuffBack = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.022, 0.022, segLen + 0.014, 10),
+                        innerPadGreyMat
+                    );
+                    cuffBack.position.set(0, segLen * 0.5, -sleeveLen / 2);
+                    segPivot.add(cuffBack);
+
+                    if (idx === segCount - 1) {
+                        const tipTrim = new THREE.Mesh(
+                            new THREE.CylinderGeometry(0.022, 0.022, sleeveLen + 0.014, 12),
+                            innerPadGreyMat
+                        );
+                        tipTrim.rotation.x = Math.PI / 2;
+                        tipTrim.position.set(0, segLen, 0);
+                        segPivot.add(tipTrim);
+
+                        // Small alignment marker slots on the top crown (seen between the two straps)
+                        if (sideSign === -1) {
+                            for (let zSlot of [-0.04, 0.04]) {
+                                const slotMark = new THREE.Mesh(
+                                    new THREE.BoxGeometry(0.016, 0.006, 0.035),
+                                    buckleBlackMat
+                                );
+                                slotMark.position.set(-wallThick - 0.002, segLen * 0.45, zSlot);
+                                segPivot.add(slotMark);
+                            }
+                        }
+                    }
+
+                    // Dual White Straps hugging segments 2, 3, 4, and 5
+                    if (idx >= 2) {
+                        for (let zStrap of [-0.22, 0.22]) {
+                            const strapSeg = new THREE.Mesh(
+                                new THREE.BoxGeometry(0.014, segLen + 0.014, 0.135),
+                                strapWhiteMat
+                            );
+                            strapSeg.position.set(sideSign * (wallThick + 0.007), segLen * 0.5, zStrap);
+                            strapSeg.castShadow = true;
+                            segPivot.add(strapSeg);
+                        }
+                    }
+
+                    // Separating Black Quick-Release Buckle Halves meeting cleanly on top
+                    if (idx === segCount - 1) {
+                        for (let zStrap of [-0.22, 0.22]) {
+                            const buckleHalf = new THREE.Group();
+                            buckleHalf.position.set(sideSign * (wallThick + 0.015), segLen * 0.78, zStrap);
+
+                            if (sideSign === -1) {
+                                // Female Buckle Housing
+                                const femaleBox = new THREE.Mesh(
+                                    new THREE.BoxGeometry(0.032, 0.088, 0.15),
+                                    buckleBlackMat
+                                );
+                                femaleBox.castShadow = true;
+                                buckleHalf.add(femaleBox);
+
+                                const strapLoop = new THREE.Mesh(
+                                    new THREE.BoxGeometry(0.036, 0.022, 0.125),
+                                    strapWhiteMat
+                                );
+                                strapLoop.position.set(0, -0.025, 0);
+                                buckleHalf.add(strapLoop);
+                            } else {
+                                // Male Buckle Clip & Prongs
+                                const maleFrame = new THREE.Mesh(
+                                    new THREE.BoxGeometry(0.028, 0.072, 0.145),
+                                    buckleBlackMat
+                                );
+                                maleFrame.castShadow = true;
+                                buckleHalf.add(maleFrame);
+
+                                const prong1 = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.045, 0.022), buckleBlackMat);
+                                prong1.position.set(0, 0.05, -0.04);
+                                buckleHalf.add(prong1);
+
+                                const prong2 = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.045, 0.022), buckleBlackMat);
+                                prong2.position.set(0, 0.05, 0.04);
+                                buckleHalf.add(prong2);
+
+                                const strapLoop = new THREE.Mesh(
+                                    new THREE.BoxGeometry(0.034, 0.022, 0.125),
+                                    strapWhiteMat
+                                );
+                                strapLoop.position.set(0, -0.022, 0);
+                                buckleHalf.add(strapLoop);
+                            }
+
+                            segPivot.add(buckleHalf);
+                        }
+                    }
+
+                    parentNode.add(segPivot);
+                    segmentsList.push({ node: segPivot, index: idx, closedBend: sideSign * segArc });
+                    parentNode = segPivot;
+                }
+
+                return segmentsList;
+            }
+
+            elbowLeftSegments = buildArticulatedFlexWing(-1);
+            elbowRightSegments = buildArticulatedFlexWing(1);
+
+            elbowRootGroup.add(sleeveGroup);
+            return elbowRootGroup;
+        }
+
+        // =========================================================
+        // 5. ANTERIOR BODY ARRAY COIL (Four-Pod & Coaxial Loop Design)
+        // =========================================================
+        function buildBodyArrayCoil() {
+            const root = new THREE.Group();
+
+            const matDarkGrey = new THREE.MeshStandardMaterial({
+                color: 0x6c7075,
+                roughness: 0.78,
+                metalness: 0.03
+            });
+            const creamFoamMat = new THREE.MeshStandardMaterial({
+                color: 0xeae8df,
+                roughness: 0.82
+            });
+            const whitePodMat = new THREE.MeshStandardMaterial({
+                color: 0xf7f8fa,
+                roughness: 0.28,
+                metalness: 0.04
+            });
+            const loopGreyMat = new THREE.MeshStandardMaterial({
+                color: 0xc2c5c8,
+                roughness: 0.45
+            });
+            const strapCreamMat = new THREE.MeshStandardMaterial({
+                color: 0xedece4,
+                roughness: 0.65,
+                side: THREE.DoubleSide
+            });
+            const velcroDarkMat = new THREE.MeshStandardMaterial({
+                color: 0x4b4442,
+                roughness: 0.92
+            });
+            const connectorPinMat = new THREE.MeshStandardMaterial({
+                color: 0x1e293b,
+                roughness: 0.35,
+                metalness: 0.4
+            });
+            const brassPinMat = new THREE.MeshStandardMaterial({
+                color: 0x927848,
+                roughness: 0.3,
+                metalness: 0.8
+            });
+
+            // Helper to build the notched carrier mat shape with 4 large corner cutouts + 4 center slots
+            function createNotchedMatShape(inset = 0) {
+                const hw = 0.98 - inset;
+                const hd = 0.60 - inset;
+                const chamfer = 0.14;
+                const notchW = 0.13;
+                const notchD = 0.05;
+
+                const s = new THREE.Shape();
+                // Start top-left chamfer
+                s.moveTo(-hw + chamfer, -hd);
+                s.lineTo(-notchW, -hd);
+                s.lineTo(-notchW + 0.03, -hd + notchD);
+                s.lineTo(notchW - 0.03, -hd + notchD);
+                s.lineTo(notchW, -hd);
+                s.lineTo(hw - chamfer, -hd);
+                s.lineTo(hw, -hd + chamfer);
+                // Right edge with center V-notch
+                s.lineTo(hw, -0.09);
+                s.lineTo(hw - 0.045, 0);
+                s.lineTo(hw, 0.09);
+                s.lineTo(hw, hd - chamfer);
+                s.lineTo(hw - chamfer, hd);
+                // Bottom edge with center trapezoidal recess
+                s.lineTo(notchW, hd);
+                s.lineTo(notchW - 0.03, hd - notchD);
+                s.lineTo(-notchW + 0.03, hd - notchD);
+                s.lineTo(-notchW, hd);
+                s.lineTo(-hw + chamfer, hd);
+                s.lineTo(-hw, hd - chamfer);
+                // Left edge with center V-notch
+                s.lineTo(-hw, 0.09);
+                s.lineTo(-hw + 0.045, 0);
+                s.lineTo(-hw, -0.09);
+                s.lineTo(-hw, -hd + chamfer);
+                s.closePath();
+
+                // Helper for rounded rectangular holes
+                function addRoundedHole(cx, cy, w, h, r) {
+                    const hole = new THREE.Path();
+                    const x0 = cx - w / 2, y0 = cy - h / 2;
+                    hole.moveTo(x0 + r, y0);
+                    hole.lineTo(x0 + w - r, y0);
+                    hole.quadraticCurveTo(x0 + w, y0, x0 + w, y0 + r);
+                    hole.lineTo(x0 + w, y0 + h - r);
+                    hole.quadraticCurveTo(x0 + w, y0 + h, x0 + w - r, y0 + h);
+                    hole.lineTo(x0 + r, y0 + h);
+                    hole.quadraticCurveTo(x0, y0 + h, x0, y0 + h - r);
+                    hole.lineTo(x0, y0 + r);
+                    hole.quadraticCurveTo(x0, y0, x0 + r, y0);
+                    s.holes.push(hole);
+                }
+
+                // 4 Large Outer Corner Windows (matching reference image)
+                addRoundedHole(-0.66, -0.31, 0.34, 0.32, 0.055);
+                addRoundedHole(0.66, -0.31, 0.34, 0.32, 0.055);
+                addRoundedHole(-0.66, 0.31, 0.34, 0.32, 0.055);
+                addRoundedHole(0.66, 0.31, 0.34, 0.32, 0.055);
+
+                // 4 Center Spine Ventilation / Strap Slots (2 above crosshair, 2 below)
+                addRoundedHole(0, -0.25, 0.14, 0.055, 0.02);
+                addRoundedHole(0, -0.14, 0.14, 0.055, 0.02);
+                addRoundedHole(0, 0.14, 0.14, 0.055, 0.02);
+                addRoundedHole(0, 0.25, 0.14, 0.055, 0.02);
+
+                return s;
+            }
+
+            // 1. Cream Foam Underside Backing Layer
+            const underShape = createNotchedMatShape(0.012);
+            const underGeo = new THREE.ExtrudeGeometry(underShape, {
+                depth: 0.026,
+                bevelEnabled: true,
+                bevelSegments: 2,
+                steps: 1,
+                bevelSize: 0.008,
+                bevelThickness: 0.008
+            });
+            underGeo.rotateX(Math.PI / 2);
+            bodyUnderMesh = new THREE.Mesh(underGeo, creamFoamMat);
+            bodyUnderMesh.position.y = 0.032;
+            bodyUnderMesh.castShadow = true;
+            bodyUnderMesh.receiveShadow = true;
+            bodyUnderOrigPos = Float32Array.from(bodyUnderMesh.geometry.attributes.position.array);
+            root.add(bodyUnderMesh);
+
+            // 2. Sculpted Dark-Grey Top Foam Carrier Mat
+            const topShape = createNotchedMatShape(0);
+            const matGeo = new THREE.ExtrudeGeometry(topShape, {
+                depth: 0.034,
+                bevelEnabled: true,
+                bevelSegments: 3,
+                steps: 1,
+                bevelSize: 0.012,
+                bevelThickness: 0.010
+            });
+            matGeo.rotateX(Math.PI / 2);
+            bodyMatMesh = new THREE.Mesh(matGeo, matDarkGrey);
+            bodyMatMesh.position.y = 0.068;
+            bodyMatMesh.castShadow = true;
+            bodyMatMesh.receiveShadow = true;
+            bodyMatOrigPos = Float32Array.from(bodyMatMesh.geometry.attributes.position.array);
+            root.add(bodyMatMesh);
+
+            // 3. Center Alignment Crosshair & Top/Bottom Dark Velcro Anchor Pads
+            const centerGroup = new THREE.Group();
+            centerGroup.position.set(0, 0.078, 0);
+
+            const crossBarH = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.008, 0.014), matDarkGrey);
+            const crossBarV = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.008, 0.14), matDarkGrey);
+            centerGroup.add(crossBarH, crossBarV);
+
+            for (let zVelcro of [-0.41, 0.41]) {
+                const velcroPad = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.19, 0.012, 0.11),
+                    velcroDarkMat
+                );
+                velcroPad.position.set(0, 0.002, zVelcro);
+                centerGroup.add(velcroPad);
+            }
+            root.add(centerGroup);
+            bodyMountedItems.push({ node: centerGroup, baseX: 0, baseY: 0.078, baseZ: 0, tilt: false });
+
+            // 4. Four White Hexagonal / Octagonal RF Element Pods
+            function createHexPodMesh() {
+                const pw = 0.30, pd = 0.33, cut = 0.075;
+                const ps = new THREE.Shape();
+                ps.moveTo(-pw / 2 + cut, -pd / 2);
+                ps.lineTo(pw / 2 - cut, -pd / 2);
+                ps.lineTo(pw / 2, -pd / 2 + cut * 0.85);
+                ps.lineTo(pw / 2, pd / 2 - cut * 0.85);
+                ps.lineTo(pw / 2 - cut, pd / 2);
+                ps.lineTo(-pw / 2 + cut, pd / 2);
+                ps.lineTo(-pw / 2, pd / 2 - cut * 0.85);
+                ps.lineTo(-pw / 2, -pd / 2 + cut * 0.85);
+                ps.closePath();
+
+                const podGeo = new THREE.ExtrudeGeometry(ps, {
+                    depth: 0.056,
+                    bevelEnabled: true,
+                    bevelSegments: 3,
+                    steps: 1,
+                    bevelSize: 0.014,
+                    bevelThickness: 0.012
+                });
+                podGeo.rotateX(Math.PI / 2);
+                return new THREE.Mesh(podGeo, whitePodMat);
+            }
+
+            const podCoords = [
+                { x: -0.32, z: -0.25, side: -1, hasStrap: true },  // Top-Left
+                { x:  0.32, z: -0.25, side:  1, hasStrap: false }, // Top-Right
+                { x: -0.32, z:  0.25, side: -1, hasStrap: false }, // Bottom-Left
+                { x:  0.32, z:  0.25, side:  1, hasStrap: true }   // Bottom-Right
+            ];
+
+            podCoords.forEach(cfg => {
+                const podGroup = new THREE.Group();
+                podGroup.position.set(cfg.x, 0.132, cfg.z);
+
+                const podMesh = createHexPodMesh();
+                podMesh.castShadow = true;
+                podMesh.receiveShadow = true;
+                podGroup.add(podMesh);
+
+                // Molded circular screw caps at top & bottom of each pod
+                for (let zCap of [-0.115, 0.115]) {
+                    const cap = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.018, 0.018, 0.008, 16),
+                        whitePodMat
+                    );
+                    cap.position.set(0, 0.012, zCap);
+                    podGroup.add(cap);
+                }
+
+                // Side Velcro Strap Loop Bracket on outer edge of every pod
+                const loopGroup = new THREE.Group();
+                loopGroup.position.set(cfg.side * 0.172, -0.022, 0);
+                const loopBar = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.016, 0.21), whitePodMat);
+                loopBar.position.x = cfg.side * 0.022;
+                const loopArmA = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.016, 0.016), whitePodMat);
+                loopArmA.position.set(cfg.side * 0.012, 0, -0.096);
+                const loopArmB = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.016, 0.016), whitePodMat);
+                loopArmB.position.set(cfg.side * 0.012, 0, 0.096);
+                loopGroup.add(loopBar, loopArmA, loopArmB);
+                podGroup.add(loopGroup);
+
+                // Folded & Extendable Cream Velcro Straps on Top-Left and Bottom-Right pods
+                if (cfg.hasStrap) {
+                    const foldedBundle = new THREE.Group();
+                    foldedBundle.position.set(cfg.side * 0.28, -0.022, 0);
+
+                    const roll1 = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.032, 0.032, 0.175, 16),
+                        strapCreamMat
+                    );
+                    roll1.rotation.x = Math.PI / 2;
+                    roll1.castShadow = true;
+                    foldedBundle.add(roll1);
+
+                    const roll2 = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.14, 0.026, 0.175),
+                        strapCreamMat
+                    );
+                    roll2.position.set(cfg.side * 0.03, -0.015, 0);
+                    foldedBundle.add(roll2);
+
+                    podGroup.add(foldedBundle);
+                    bodyFoldedStraps.push(foldedBundle);
+
+                    const extendedStrap = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.56, 0.012, 0.175),
+                        strapCreamMat
+                    );
+                    extendedStrap.position.set(cfg.side * 0.46, -0.032, 0);
+                    extendedStrap.castShadow = true;
+                    extendedStrap.visible = false;
+                    podGroup.add(extendedStrap);
+                    bodyExtendedStraps.push({ mesh: extendedStrap, side: cfg.side });
+                }
+
+                root.add(podGroup);
+                bodyMountedItems.push({ node: podGroup, baseX: cfg.x, baseY: 0.132, baseZ: cfg.z, tilt: true });
+            });
+
+            // 5. Continuous Coaxial RF Loop Ring + White Balun Sleeves + Multi-Pin Gantry Connector
+            const loopAssembly = new THREE.Group();
+
+            // Strain-relief nozzle emerging from the top of the bottom-right pod (0.32, 0.14, 0.25)
+            const nozzleCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0.32, 0.14, 0.23),
+                new THREE.Vector3(0.42, 0.155, 0.30),
+                new THREE.Vector3(0.51, 0.15, 0.40)
+            ]);
+            const nozzleMesh = new THREE.Mesh(
+                new THREE.TubeGeometry(nozzleCurve, 16, 0.034, 14, false),
+                whitePodMat
+            );
+            nozzleMesh.castShadow = true;
+            loopAssembly.add(nozzleMesh);
+
+            // Sweeping closed-loop grey coaxial RF cable ring around the mat perimeter
+            const loopPoints = [
+                new THREE.Vector3(0.51, 0.15, 0.40),
+                new THREE.Vector3(0.53, 0.13, 0.56),
+                new THREE.Vector3(0.28, 0.11, 0.68),
+                new THREE.Vector3(-0.08, 0.11, 0.70),
+                new THREE.Vector3(-0.46, 0.11, 0.66),
+                new THREE.Vector3(-0.82, 0.12, 0.50),
+                new THREE.Vector3(-0.92, 0.13, 0.16),
+                new THREE.Vector3(-0.88, 0.13, -0.22),
+                new THREE.Vector3(-0.70, 0.12, -0.52),
+                new THREE.Vector3(-0.34, 0.11, -0.64),
+                new THREE.Vector3(0.06, 0.11, -0.63),
+                new THREE.Vector3(0.42, 0.12, -0.54),
+                new THREE.Vector3(0.72, 0.14, -0.34),
+                new THREE.Vector3(0.92, 0.16, -0.10)
+            ];
+            const mainLoopCurve = new THREE.CatmullRomCurve3(loopPoints);
+            const mainLoopTube = new THREE.Mesh(
+                new THREE.TubeGeometry(mainLoopCurve, 96, 0.025, 16, false),
+                loopGreyMat
+            );
+            mainLoopTube.castShadow = true;
+            loopAssembly.add(mainLoopTube);
+
+            // Three Oval White RF Trap / Balun Sleeves along Top, Left, and Bottom of the loop
+            const balunPositions = [
+                { t: 0.19, bandOffset: -0.085 }, // Bottom center sleeve
+                { t: 0.53, bandOffset:  0.085 }, // Left side sleeve
+                { t: 0.78, bandOffset: -0.085 }  // Top center sleeve
+            ];
+            balunPositions.forEach(bp => {
+                const pos = mainLoopCurve.getPointAt(bp.t);
+                const tangent = mainLoopCurve.getTangentAt(bp.t).normalize();
+
+                const balunGroup = new THREE.Group();
+                balunGroup.position.copy(pos);
+                balunGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+
+                // Capsule-shaped white trap body
+                const capsuleBody = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.044, 0.044, 0.23, 20),
+                    whitePodMat
+                );
+                capsuleBody.castShadow = true;
+                balunGroup.add(capsuleBody);
+
+                const capTop = new THREE.Mesh(new THREE.SphereGeometry(0.044, 16, 12), whitePodMat);
+                capTop.position.y = 0.115;
+                balunGroup.add(capTop);
+
+                const capBot = new THREE.Mesh(new THREE.SphereGeometry(0.044, 16, 12), whitePodMat);
+                capBot.position.y = -0.115;
+                balunGroup.add(capBot);
+
+                // Subtle light-grey marker band ring near one end
+                const markerRing = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.0455, 0.0455, 0.022, 20),
+                    strapCreamMat
+                );
+                markerRing.position.y = bp.bandOffset;
+                balunGroup.add(markerRing);
+
+                loopAssembly.add(balunGroup);
+            });
+
+            // White Angled Multi-Pin MRI Gantry Connector Plug on Right Side
+            const connectorGroup = new THREE.Group();
+            connectorGroup.position.set(0.95, 0.175, -0.06);
+            connectorGroup.rotation.y = -0.45;
+            connectorGroup.rotation.x = 0.12;
+
+            // Strain-relief collar + swivel barrel hinge
+            const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.09, 16), whitePodMat);
+            collar.rotation.z = Math.PI / 2;
+            collar.position.set(-0.04, 0.02, -0.06);
+            connectorGroup.add(collar);
+
+            const swivelBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.24, 16), whitePodMat);
+            swivelBarrel.rotation.z = Math.PI / 2;
+            swivelBarrel.position.set(0.06, 0.02, -0.06);
+            connectorGroup.add(swivelBarrel);
+
+            // Main rectangular white plug body
+            const plugHousing = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.085, 0.22), whitePodMat);
+            plugHousing.position.set(0.05, 0.01, 0.05);
+            plugHousing.castShadow = true;
+            connectorGroup.add(plugHousing);
+
+            // Dark recessed multi-pin socket face & brass guide pins
+            const socketFace = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.058, 0.025), connectorPinMat);
+            socketFace.position.set(0.05, 0.01, 0.162);
+            connectorGroup.add(socketFace);
+
+            for (let px of [-0.058, 0.058]) {
+                const guidePin = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.055, 12), brassPinMat);
+                guidePin.rotation.x = Math.PI / 2;
+                guidePin.position.set(0.05 + px, 0.01, 0.185);
+                connectorGroup.add(guidePin);
+            }
+
+            loopAssembly.add(connectorGroup);
+            root.add(loopAssembly);
+            bodyMountedItems.push({ node: loopAssembly, baseX: 0, baseY: 0, baseZ: 0, tilt: false, isLoop: true });
+
+            return root;
+        }
+
+        // =========================================================
+        // 6. dSTREAM WRIST 8CH CLAMSHELL COIL (Hinged Split Housing)
+        // =========================================================
+        function buildWristCoil() {
+            wristRootGroup = new THREE.Group();
+
+            const creamShellMat = new THREE.MeshStandardMaterial({
+                color: 0xf2f1ec,
+                roughness: 0.30,
+                metalness: 0.04
+            });
+            const trayGreyMat = new THREE.MeshStandardMaterial({
+                color: 0xbcc0c6,
+                roughness: 0.72
+            });
+            const linerGreyMat = new THREE.MeshStandardMaterial({
+                color: 0xa6abb2,
+                roughness: 0.65,
+                side: THREE.DoubleSide
+            });
+            const latchGreyMat = new THREE.MeshStandardMaterial({
+                color: 0xa8acb2,
+                roughness: 0.40
+            });
+            const seamLineMat = new THREE.MeshStandardMaterial({
+                color: 0x6b7280,
+                roughness: 0.8
+            });
+            const goldPinMat = new THREE.MeshStandardMaterial({
+                color: 0xc59b38,
+                roughness: 0.28,
+                metalness: 0.85
+            });
+            const darkSocketMat = new THREE.MeshStandardMaterial({
+                color: 0x3b2f28,
+                roughness: 0.75
+            });
+
+            // PART A: CURVED BASE TRAY & SLOTTED MOUNTING RAILS
+            const baseW = 1.62;
+            const baseD = 0.96;
+            const baseGeo = new THREE.BoxGeometry(baseW, 0.055, baseD, 44, 2, 16);
+            const bPos = baseGeo.attributes.position;
+            for (let i = 0; i < bPos.count; i++) {
+                const x = bPos.getX(i);
+                const y = bPos.getY(i);
+                const normX = (x + 0.15) / 0.96;
+                // Sweeping upward rocker curve toward the right side (+X)
+                const archY = Math.pow(Math.max(-0.4, normX), 2) * 0.14;
+                bPos.setY(i, y + 0.045 + archY);
+            }
+            baseGeo.computeVertexNormals();
+            const creamBaseTray = new THREE.Mesh(baseGeo, creamShellMat);
+            creamBaseTray.castShadow = true;
+            creamBaseTray.receiveShadow = true;
+            wristRootGroup.add(creamBaseTray);
+
+            // Soft grey contoured forearm/hand support pad on the right side of the tray
+            const padW = 1.06;
+            const padGeo = new THREE.BoxGeometry(padW, 0.036, baseD - 0.03, 32, 2, 14);
+            const pPos = padGeo.attributes.position;
+            for (let i = 0; i < pPos.count; i++) {
+                const px = pPos.getX(i);
+                const py = pPos.getY(i);
+                const worldX = px + 0.26;
+                const normX = (worldX + 0.15) / 0.96;
+                const archY = Math.pow(Math.max(-0.4, normX), 2) * 0.14;
+                pPos.setY(i, py + 0.088 + archY);
+            }
+            padGeo.computeVertexNormals();
+            const greyTrayPad = new THREE.Mesh(padGeo, trayGreyMat);
+            greyTrayPad.position.set(0.26, 0, 0);
+            greyTrayPad.castShadow = true;
+            greyTrayPad.receiveShadow = true;
+            wristRootGroup.add(greyTrayPad);
+
+            // Slotted Mounting Track Rails on the left side (x around -0.46)
+            const railGroup = new THREE.Group();
+            railGroup.position.set(-0.46, 0.095, 0);
+
+            for (let rx of [-0.14, 0.14]) {
+                const railBar = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.065, 0.045, baseD - 0.04),
+                    creamShellMat
+                );
+                railBar.position.set(rx, 0, 0);
+                railBar.castShadow = true;
+                railGroup.add(railBar);
+            }
+            const centerChannel = new THREE.Mesh(
+                new THREE.BoxGeometry(0.22, 0.015, baseD - 0.04),
+                seamLineMat
+            );
+            centerChannel.position.set(0, -0.015, 0);
+            railGroup.add(centerChannel);
+            wristRootGroup.add(railGroup);
+
+            // PART B: FIXED RIGHT HALF OF VERTICAL WRIST COIL HOUSING
+            const housingGroup = new THREE.Group();
+            housingGroup.position.set(-0.46, 0.12, 0);
+
+            const halfW = 0.21;
+            const boxH = 0.56;
+            const boxD = 0.78;
+            // Rear Vertical Barrel Hinge Knuckles (offset to outer rear corners so doors swing outward without intersecting!)
+            for (let side of [-1, 1]) {
+                for (let hy of [0.05, boxH - 0.03]) {
+                    const hingeBarrel = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.048, 0.048, 0.075, 24),
+                        creamShellMat
+                    );
+                    hingeBarrel.position.set(side * (halfW * 0.72), hy, -boxD / 2 - 0.01);
+                    hingeBarrel.castShadow = true;
+                    housingGroup.add(hingeBarrel);
+                }
+            }
+
+            // PART B: HINGED RIGHT CLAMSHELL DOOR (Pivots outward around the outer-right rear barrel hinge!)
+            wristRightDoorPivot = new THREE.Group();
+            wristRightDoorPivot.position.set(halfW * 0.72, 0, -boxD / 2 - 0.01);
+
+            const rightDoorLocal = new THREE.Group();
+            rightDoorLocal.position.set(-halfW * 0.72, 0, boxD / 2 + 0.01);
+
+            // Right Housing Shell
+            const rightShell = new THREE.Mesh(
+                new THREE.BoxGeometry(halfW, boxH, boxD),
+                creamShellMat
+            );
+            rightShell.position.set(halfW / 2 + 0.002, boxH / 2, 0);
+            rightShell.castShadow = true;
+            rightShell.receiveShadow = true;
+            rightDoorLocal.add(rightShell);
+
+            // Sculpted curved thumb/wrist bulge extension on the outer right face (+X)
+            const thumbBulge = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.20, 0.22, boxD * 0.82, 20, 1, false, 0, Math.PI),
+                creamShellMat
+            );
+            thumbBulge.rotation.x = Math.PI / 2;
+            thumbBulge.position.set(halfW - 0.02, boxH * 0.44, 0);
+            thumbBulge.castShadow = true;
+            rightDoorLocal.add(thumbBulge);
+
+            // Dark molded panel seam line along the right outer shell
+            const rightSeam = new THREE.Mesh(
+                new THREE.BoxGeometry(0.01, boxH * 0.86, boxD + 0.004),
+                seamLineMat
+            );
+            rightSeam.position.set(halfW - 0.045, boxH * 0.48, 0);
+            rightDoorLocal.add(rightSeam);
+
+            // Two Top Circular Push-Button Locks with Raised Collar Rings
+            for (let bz of [-0.14, 0.22]) {
+                const btnCollar = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.056, 0.064, 0.022, 24),
+                    creamShellMat
+                );
+                btnCollar.position.set(halfW * 0.48, boxH + 0.011, bz);
+                btnCollar.castShadow = true;
+                rightDoorLocal.add(btnCollar);
+
+                const btnCap = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.036, 0.038, 0.024, 24),
+                    creamShellMat
+                );
+                btnCap.position.set(halfW * 0.48, boxH + 0.026, bz);
+                rightDoorLocal.add(btnCap);
+            }
+
+            // Right-Half Grey Padded Wrist Tunnel Liner (visible at front & back portals and inside)
+            const rightLinerGroup = new THREE.Group();
+            rightLinerGroup.position.set(0.005, boxH * 0.44, 0);
+
+            const rightCavityWall = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.145, 0.145, boxD + 0.006, 24, 1, true, 0, Math.PI),
+                linerGreyMat
+            );
+            rightCavityWall.rotation.x = Math.PI / 2;
+            rightLinerGroup.add(rightCavityWall);
+
+            // Rolled grey portal cuff rim at front (+Z) and rear (-Z)
+            for (let zEnd of [boxD / 2 + 0.004, -boxD / 2 - 0.004]) {
+                const portalCuff = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.145, 0.024, 12, 24, Math.PI),
+                    linerGreyMat
+                );
+                portalCuff.rotation.z = -Math.PI / 2;
+                portalCuff.position.set(0, 0, zEnd);
+                rightLinerGroup.add(portalCuff);
+            }
+            rightDoorLocal.add(rightLinerGroup);
+
+            // Internal Gold RF Contact Pins & Alignment Pegs along the Right Mating Face (visible when opened!)
+            const pinPositions = [
+                { y: boxH - 0.045, z: -0.22 },
+                { y: boxH - 0.045, z:  0.04 },
+                { y: boxH - 0.045, z:  0.28 },
+                { y: 0.055,        z: -0.22 },
+                { y: 0.055,        z:  0.04 },
+                { y: 0.055,        z:  0.28 }
+            ];
+            pinPositions.forEach(pp => {
+                for (let dz of [-0.014, 0.014]) {
+                    const goldPin = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.0065, 0.0065, 0.032, 10),
+                        goldPinMat
+                    );
+                    goldPin.rotation.z = Math.PI / 2;
+                    goldPin.position.set(-0.012, pp.y, pp.z + dz);
+                    rightDoorLocal.add(goldPin);
+                }
+            });
+
+            // White guide alignment tabs on the front mating edge
+            for (let gy of [boxH - 0.075, 0.085]) {
+                const guideTab = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.036, 0.026, 0.022),
+                    creamShellMat
+                );
+                guideTab.position.set(-0.014, gy, boxD / 2 - 0.045);
+                rightDoorLocal.add(guideTab);
+            }
+
+            wristRightDoorPivot.add(rightDoorLocal);
+            housingGroup.add(wristRightDoorPivot);
+
+            // PART C: HINGED LEFT CLAMSHELL DOOR (Pivots outward around the outer-left rear barrel hinge!)
+            wristLeftDoorPivot = new THREE.Group();
+            wristLeftDoorPivot.position.set(-halfW * 0.72, 0, -boxD / 2 - 0.01);
+
+            const leftDoorLocal = new THREE.Group();
+            leftDoorLocal.position.set(halfW * 0.72, 0, boxD / 2 + 0.01);
+
+            // Left Housing Shell
+            const leftShell = new THREE.Mesh(
+                new THREE.BoxGeometry(halfW, boxH, boxD),
+                creamShellMat
+            );
+            leftShell.position.set(-halfW / 2 - 0.002, boxH / 2, 0);
+            leftShell.castShadow = true;
+            leftShell.receiveShadow = true;
+            leftDoorLocal.add(leftShell);
+
+            // Dark molded seam groove along the left shell
+            const leftSeam = new THREE.Mesh(
+                new THREE.BoxGeometry(0.01, boxH * 0.96, boxD + 0.004),
+                seamLineMat
+            );
+            leftSeam.position.set(-0.055, boxH / 2, 0);
+            leftDoorLocal.add(leftSeam);
+
+            // Recessed ergonomic finger/thumb grip dimple on the outer left wall (-X)
+            const gripRecess = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.055, 0.055, 0.24, 16),
+                linerGreyMat
+            );
+            gripRecess.rotation.x = Math.PI / 2;
+            gripRecess.position.set(-halfW - 0.001, boxH * 0.44, 0.08);
+            leftDoorLocal.add(gripRecess);
+
+            // Left-Half Grey Padded Wrist Cavity Liner & Front/Rear Portal Cuffs
+            const leftLinerGroup = new THREE.Group();
+            leftLinerGroup.position.set(-0.005, boxH * 0.44, 0);
+
+            const leftCavityWall = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.115, 0.115, boxD + 0.006, 24, 1, true, Math.PI, Math.PI),
+                linerGreyMat
+            );
+            leftCavityWall.rotation.x = Math.PI / 2;
+            leftLinerGroup.add(leftCavityWall);
+
+            for (let zEnd of [boxD / 2 + 0.004, -boxD / 2 - 0.004]) {
+                const portalCuffL = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.115, 0.022, 12, 24, Math.PI),
+                    linerGreyMat
+                );
+                portalCuffL.rotation.z = Math.PI / 2;
+                portalCuffL.position.set(0, 0, zEnd);
+                leftLinerGroup.add(portalCuffL);
+            }
+            leftDoorLocal.add(leftLinerGroup);
+
+            // Matching Dark Mating Pin Sockets on the Left Door Inner Face (visible when opened!)
+            pinPositions.forEach(pp => {
+                const socketHole = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.012, 0.024, 0.052),
+                    darkSocketMat
+                );
+                socketHole.position.set(-0.002, pp.y, pp.z);
+                leftDoorLocal.add(socketHole);
+            });
+
+            // Front Grey Release Latch Clip on the Left Clamshell Door (+Z front edge)
+            const latchBase = new THREE.Mesh(
+                new THREE.BoxGeometry(0.055, 0.115, 0.065),
+                latchGreyMat
+            );
+            latchBase.position.set(-halfW - 0.012, boxH * 0.34, boxD / 2 - 0.03);
+            latchBase.castShadow = true;
+            leftDoorLocal.add(latchBase);
+
+            const latchThumbTab = new THREE.Mesh(
+                new THREE.BoxGeometry(0.042, 0.135, 0.035),
+                latchGreyMat
+            );
+            latchThumbTab.position.set(-halfW - 0.032, boxH * 0.35, boxD / 2 - 0.045);
+            latchThumbTab.rotation.z = 0.08;
+            leftDoorLocal.add(latchThumbTab);
+
+            wristLeftDoorPivot.add(leftDoorLocal);
+            housingGroup.add(wristLeftDoorPivot);
+
+            // Dummy Patient Forearm & Hand for Slide-In & Clamp Preview
+            wristDummyHandGroup = new THREE.Group();
+            wristDummyHandGroup.position.set(0, boxH * 0.44, 0.85);
+            wristDummyHandGroup.visible = false;
+
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xfcd34d, roughness: 0.5 });
+            const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.7 });
+
+            // Forearm segment extending out the front portal
+            const forearmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.55), sleeveMat);
+            forearmMesh.position.set(0, -0.02, 0.34);
+            forearmMesh.castShadow = true;
+            wristDummyHandGroup.add(forearmMesh);
+
+            // Wrist joint
+            const wristJointMesh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.19, 0.22), skinMat);
+            wristJointMesh.position.set(0, -0.01, 0.02);
+            wristJointMesh.castShadow = true;
+            wristDummyHandGroup.add(wristJointMesh);
+
+            // Palm & fingers inside the coil tunnel
+            const handPalmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.24, 0.32), skinMat);
+            handPalmMesh.position.set(0, 0.01, -0.22);
+            handPalmMesh.castShadow = true;
+            wristDummyHandGroup.add(handPalmMesh);
+
+            // Thumb resting upward along the right thumb bulge
+            const thumbMesh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.14), skinMat);
+            thumbMesh.position.set(0.06, 0.11, -0.14);
+            thumbMesh.rotation.x = -0.35;
+            wristDummyHandGroup.add(thumbMesh);
+
+            housingGroup.add(wristDummyHandGroup);
+
+            wristRootGroup.add(housingGroup);
+            return wristRootGroup;
+        }
+
+        // =========================================================
+        // 7. dSTREAM SHOULDER 16CH COIL (Swivel Cup & Slotted Base)
+        // =========================================================
+        function buildShoulderCoil() {
+            const root = new THREE.Group();
+
+            const whiteCoilMat = new THREE.MeshStandardMaterial({
+                color: 0xf4f4f6,
+                roughness: 0.28,
+                metalness: 0.03
+            });
+            const innerCupMat = new THREE.MeshStandardMaterial({
+                color: 0xe6e7eb,
+                roughness: 0.42,
+                side: THREE.DoubleSide
+            });
+            const slotRecessMat = new THREE.MeshStandardMaterial({
+                color: 0x9ca3af,
+                roughness: 0.75
+            });
+            const seamGreyMat = new THREE.MeshStandardMaterial({
+                color: 0xbec3ca,
+                roughness: 0.55
+            });
+
+            // PART A: SLOTTED LATERAL SLIDING BASE PLATE & FRONT-LEFT LOCKING TAB
+            const plateW = 1.66;
+            const plateD = 0.88;
+            const plateH = 0.052;
+            const slotHalfW = 0.46;
+            const slotHalfD = 0.032;
+            const centerNotchR = 0.072;
+
+            // Build top plate shape with center longitudinal sliding slot & wider center keyway
+            const plateShape = new THREE.Shape();
+            const r = 0.035;
+            plateShape.moveTo(-plateW / 2 + r, -plateD / 2);
+            plateShape.lineTo(plateW / 2 - r, -plateD / 2);
+            plateShape.quadraticCurveTo(plateW / 2, -plateD / 2, plateW / 2, -plateD / 2 + r);
+            plateShape.lineTo(plateW / 2, plateD / 2 - r);
+            plateShape.quadraticCurveTo(plateW / 2, plateD / 2, plateW / 2 - r, plateD / 2);
+            plateShape.lineTo(-plateW / 2 + r, plateD / 2);
+            plateShape.quadraticCurveTo(-plateW / 2, plateD / 2, -plateW / 2, plateD / 2 - r);
+            plateShape.lineTo(-plateW / 2, -plateD / 2 + r);
+            plateShape.quadraticCurveTo(-plateW / 2, -plateD / 2, -plateW / 2 + r, -plateD / 2);
+
+            // Center dumbbell-style guide slot hole
+            const slotHole = new THREE.Path();
+            slotHole.moveTo(-slotHalfW, -slotHalfD);
+            slotHole.lineTo(-centerNotchR, -slotHalfD);
+            slotHole.absarc(0, 0, centerNotchR, -Math.PI + 0.46, -0.46, false);
+            slotHole.lineTo(slotHalfW, -slotHalfD);
+            slotHole.lineTo(slotHalfW, slotHalfD);
+            slotHole.lineTo(centerNotchR, slotHalfD);
+            slotHole.absarc(0, 0, centerNotchR, 0.46, Math.PI - 0.46, false);
+            slotHole.lineTo(-slotHalfW, slotHalfD);
+            slotHole.closePath();
+            plateShape.holes.push(slotHole);
+
+            const plateGeo = new THREE.ExtrudeGeometry(plateShape, {
+                depth: plateH,
+                bevelEnabled: true,
+                bevelSegments: 3,
+                steps: 1,
+                bevelSize: 0.01,
+                bevelThickness: 0.008
+            });
+            plateGeo.rotateX(Math.PI / 2);
+
+            const basePlateMesh = new THREE.Mesh(plateGeo, whiteCoilMat);
+            basePlateMesh.position.set(0, 0.068, 0);
+            basePlateMesh.castShadow = true;
+            basePlateMesh.receiveShadow = true;
+            root.add(basePlateMesh);
+
+            // Recessed floor inside the sliding track slot
+            const slotFloor = new THREE.Mesh(
+                new THREE.BoxGeometry(slotHalfW * 2 + 0.04, 0.016, centerNotchR * 2 + 0.02),
+                slotRecessMat
+            );
+            slotFloor.position.set(0, 0.022, 0);
+            root.add(slotFloor);
+
+            // Prominent Front-Left Table Edge Anchor Tab (extending down at front-left corner as in reference image)
+            const cornerTabGroup = new THREE.Group();
+            cornerTabGroup.position.set(-plateW / 2 + 0.028, 0.042, plateD / 2 - 0.01);
+
+            const tabBody = new THREE.Mesh(
+                new THREE.BoxGeometry(0.088, 0.082, 0.11),
+                whiteCoilMat
+            );
+            tabBody.position.set(0, -0.02, 0.032);
+            tabBody.rotation.x = 0.14;
+            tabBody.castShadow = true;
+            cornerTabGroup.add(tabBody);
+
+            const tabTip = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.044, 0.036, 0.09, 16),
+                whiteCoilMat
+            );
+            tabTip.rotation.z = Math.PI / 2;
+            tabTip.position.set(0, -0.056, 0.048);
+            cornerTabGroup.add(tabTip);
+
+            root.add(cornerTabGroup);
+
+            // PART B: SLIDING & SWIVELING C-SHAPED SHOULDER COIL POD
+            shoulderPodGroup = new THREE.Group();
+            shoulderPodGroup.position.set(shoulderSlideSide * 0.36, 0.076, -0.02);
+
+            // 1. Circular Turntable Base Disc resting on the slotted plate
+            const discRadius = 0.285;
+            const turntableDisc = new THREE.Mesh(
+                new THREE.CylinderGeometry(discRadius, discRadius + 0.012, 0.032, 36),
+                whiteCoilMat
+            );
+            turntableDisc.position.set(0, 0.016, 0);
+            turntableDisc.castShadow = true;
+            turntableDisc.receiveShadow = true;
+            shoulderPodGroup.add(turntableDisc);
+
+            const turntableSeam = new THREE.Mesh(
+                new THREE.TorusGeometry(discRadius - 0.008, 0.005, 10, 36),
+                seamGreyMat
+            );
+            turntableSeam.rotation.x = Math.PI / 2;
+            turntableSeam.position.set(0, 0.032, 0);
+            shoulderPodGroup.add(turntableSeam);
+
+            // Swivel group so the shoulder cup can rotate for optimal patient alignment
+            shoulderCupSwivelGroup = new THREE.Group();
+            shoulderCupSwivelGroup.position.set(0, 0.032, 0);
+
+            // 2. Lower Contoured Shoulder Cushion Wing (Curved bowl rising along right & front-bottom)
+            const lowerBowlGeo = new THREE.CylinderGeometry(0.28, 0.26, 0.34, 32, 8, true, Math.PI * 0.05, Math.PI * 0.95);
+            const lbPos = lowerBowlGeo.attributes.position;
+            for (let i = 0; i < lbPos.count; i++) {
+                let lx = lbPos.getX(i);
+                let ly = lbPos.getY(i);
+                let lz = lbPos.getZ(i);
+                // Sculpt organic flare along the front/bottom edge
+                const flare = Math.sin(((ly + 0.17) / 0.34) * Math.PI) * 0.035;
+                lx += Math.sign(lx) * flare;
+                lbPos.setXYZ(i, lx, ly, lz);
+            }
+            lowerBowlGeo.computeVertexNormals();
+            const lowerBowlOuter = new THREE.Mesh(lowerBowlGeo, whiteCoilMat);
+            lowerBowlOuter.rotation.z = Math.PI / 2;
+            lowerBowlOuter.rotation.y = -0.25;
+            lowerBowlOuter.position.set(0.02, 0.24, 0.02);
+            lowerBowlOuter.castShadow = true;
+            shoulderCupSwivelGroup.add(lowerBowlOuter);
+
+            // 3. Main Sculpted C-Shaped Wrap-Around Shoulder Shell (Open to the left -X for the patient's shoulder/arm)
+            // Built as a thick parametric C-shell curving from the bottom turntable, up the outer right wall, and arching over the top cap
+            const cupHeight = 0.56;
+            const cupDepth = 0.54;
+            const shellThick = 0.046;
+
+            const cShellGeo = new THREE.BoxGeometry(shellThick, cupHeight, cupDepth, 4, 36, 28);
+            const csPos = cShellGeo.attributes.position;
+            for (let i = 0; i < csPos.count; i++) {
+                const rawX = csPos.getX(i); // -shellThick/2 to +shellThick/2
+                const rawY = csPos.getY(i); // -cupHeight/2 to +cupHeight/2
+                const rawZ = csPos.getZ(i); // -cupDepth/2 to +cupDepth/2
+
+                const tY = (rawY + cupHeight / 2) / cupHeight; // 0 (bottom) to 1 (top)
+                const normZ = rawZ / (cupDepth / 2);          // -1 to +1
+
+                // C-curve profile in X-Y plane:
+                // Bottom starts near x = -0.14, curves outward to x = +0.29 at mid-height (tY = 0.48), and arches over to x = -0.22 at top (tY = 1.0)
+                const arcAngle = (tY - 0.46) * Math.PI * 0.92; // -0.46*PI to +0.50*PI
+                const archRadiusX = 0.30;
+                const archCenterX = -0.01;
+                const archCenterY = 0.285;
+
+                // Softly round the front and rear vertical edges
+                const zRoundPull = Math.pow(Math.abs(normZ), 2.6) * 0.055;
+                const curveX = archCenterX + Math.cos(arcAngle) * (archRadiusX - zRoundPull);
+                const curveY = archCenterY + Math.sin(arcAngle) * 0.285;
+
+                // Normal vector along the C-curve to apply wall thickness cleanly
+                const nx = Math.cos(arcAngle);
+                const ny = Math.sin(arcAngle);
+
+                // Taper width slightly toward the top crown & round the top lip
+                const topCrownTaper = tY > 0.72 ? Math.pow((tY - 0.72) / 0.28, 1.5) * 0.045 : 0;
+                const finalZ = rawZ * (1 - topCrownTaper);
+
+                csPos.setXYZ(
+                    i,
+                    curveX + nx * rawX,
+                    curveY + ny * rawX,
+                    finalZ
+                );
+            }
+            cShellGeo.computeVertexNormals();
+
+            const cShellMesh = new THREE.Mesh(cShellGeo, whiteCoilMat);
+            cShellMesh.castShadow = true;
+            cShellMesh.receiveShadow = true;
+            shoulderCupSwivelGroup.add(cShellMesh);
+
+            // Inner contoured anatomical shoulder liner & rolled front/rear cuff trim
+            const innerCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-0.18, 0.04, 0.24),
+                new THREE.Vector3(0.08, 0.05, 0.26),
+                new THREE.Vector3(0.26, 0.20, 0.26),
+                new THREE.Vector3(0.25, 0.40, 0.25),
+                new THREE.Vector3(0.04, 0.53, 0.23),
+                new THREE.Vector3(-0.20, 0.54, 0.21)
+            ]);
+            const frontRolledCuff = new THREE.Mesh(
+                new THREE.TubeGeometry(innerCurve, 32, 0.024, 12, false),
+                whiteCoilMat
+            );
+            frontRolledCuff.castShadow = true;
+            shoulderCupSwivelGroup.add(frontRolledCuff);
+
+            const rearCurvePoints = innerCurve.getPoints(32).map(p => new THREE.Vector3(p.x, p.y, -p.z));
+            const rearRolledCuff = new THREE.Mesh(
+                new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rearCurvePoints), 32, 0.024, 12, false),
+                whiteCoilMat
+            );
+            shoulderCupSwivelGroup.add(rearRolledCuff);
+
+            // Inner smooth anatomical pad insert visible inside the C-opening
+            const innerPadWall = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.23, 0.24, 0.44, 24, 1, true, -Math.PI * 0.42, Math.PI * 0.84),
+                innerCupMat
+            );
+            innerPadWall.rotation.y = Math.PI / 2;
+            innerPadWall.position.set(0.02, 0.28, 0);
+            shoulderCupSwivelGroup.add(innerPadWall);
+
+            // 4. Top Crown Cap, Seam Groove & Sculpted T-Bar Locking Handle/Knob (matching reference image top detail)
+            const topCapDisc = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.235, 0.255, 0.036, 32),
+                whiteCoilMat
+            );
+            topCapDisc.position.set(-0.02, 0.568, 0);
+            topCapDisc.rotation.z = 0.08;
+            topCapDisc.castShadow = true;
+            shoulderCupSwivelGroup.add(topCapDisc);
+
+            const topCapSeam = new THREE.Mesh(
+                new THREE.TorusGeometry(0.245, 0.0045, 8, 32),
+                seamGreyMat
+            );
+            topCapSeam.rotation.x = Math.PI / 2;
+            topCapSeam.rotation.y = -0.08;
+            topCapSeam.position.set(-0.02, 0.552, 0);
+            shoulderCupSwivelGroup.add(topCapSeam);
+
+            // Sculpted White T-Bar / Cross Locking Latch Knob on the Top Crown
+            const knobGroup = new THREE.Group();
+            knobGroup.position.set(-0.05, 0.596, 0.02);
+            knobGroup.rotation.z = 0.08;
+
+            const knobBase = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.048, 0.054, 0.022, 20),
+                whiteCoilMat
+            );
+            knobGroup.add(knobBase);
+
+            const knobCrossA = new THREE.Mesh(
+                new THREE.BoxGeometry(0.16, 0.032, 0.048),
+                whiteCoilMat
+            );
+            knobCrossA.position.y = 0.018;
+            knobCrossA.castShadow = true;
+            knobGroup.add(knobCrossA);
+
+            const knobCrossB = new THREE.Mesh(
+                new THREE.BoxGeometry(0.054, 0.036, 0.115),
+                whiteCoilMat
+            );
+            knobCrossB.position.y = 0.020;
+            knobCrossB.castShadow = true;
+            knobGroup.add(knobCrossB);
+
+            shoulderCupSwivelGroup.add(knobGroup);
+            shoulderPodGroup.add(shoulderCupSwivelGroup);
+
+            root.add(shoulderPodGroup);
+            return root;
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Smooth Clamshell Hinge & Lateral Slide Animations for Knee Coil
+            if (currentCoilType === 'knee' && topShellGroup && coilPodGroup) {
+                const targetAngle = isKneeShellOpen ? 1.15 : 0;
+                kneeShellAngle += (targetAngle - kneeShellAngle) * 0.08;
+                topShellGroup.rotation.z = kneeShellAngle;
+
+                const targetX = kneeSlideSide * 0.36;
+                coilPodGroup.position.x += (targetX - coilPodGroup.position.x) * 0.08;
+            }
+
+            // Smooth Detach & Neck Flap Animations for Head & Neck Coil
+            if (currentCoilType === 'head' && anteriorHeadGroup && neckFlapPivotGroup) {
+                const targetDetach = isAnteriorHeadDetached ? 1 : 0;
+                anteriorHeadProgress += (targetDetach - anteriorHeadProgress) * 0.08;
+                anteriorHeadGroup.position.y = anteriorHeadProgress * 0.55;
+                anteriorHeadGroup.position.z = -anteriorHeadProgress * 0.12;
+                anteriorHeadGroup.rotation.x = -anteriorHeadProgress * 0.14;
+
+                const targetFlap = isNeckFlapRaised ? 1 : 0;
+                neckFlapProgress += (targetFlap - neckFlapProgress) * 0.08;
+                neckFlapPivotGroup.rotation.x = -neckFlapProgress * 0.34;
+            }
+
+            // Smooth Foot Insertion & L/R Swap Animations for Foot / Ankle Coil
+            if (currentCoilType === 'ankle' && ankleDummyFootGroup && ankleRootGroup) {
+                const targetSlide = isAnkleFootInserted ? 1 : 0;
+                ankleFootProgress += (targetSlide - ankleFootProgress) * 0.08;
+                ankleDummyFootGroup.visible = ankleFootProgress > 0.02;
+                ankleDummyFootGroup.position.z = 0.92 - ankleFootProgress * 0.96;
+
+                const targetScaleX = isLeftAnkle ? -1 : 1;
+                ankleRootGroup.scale.x += (targetScaleX - ankleRootGroup.scale.x) * 0.12;
+            }
+
+            // Smooth Unwrap & L/R Arm Swap Animations for Elbow Flex Coil
+            if (currentCoilType === 'elbow' && elbowLeftSegments.length > 0 && elbowRightSegments.length > 0 && elbowRootGroup) {
+                const targetUnwrap = isElbowUnwrapped ? 1 : 0;
+                elbowWrapProgress += (targetUnwrap - elbowWrapProgress) * 0.08;
+
+                // Morph each articulated wing segment between:
+                // - elbowWrapProgress = 0 (Buckled): smooth circular cylinder curving inward so buckles meet on top
+                // - elbowWrapProgress = 1 (Unbuckled): straight V-shaped padded cradle wings splayed outward
+                elbowLeftSegments.forEach(seg => {
+                    if (seg.index === 0) {
+                        // Base hinge opens from circular tangent (-0.54 rad) outward to V-wall angle (+0.36 rad)
+                        seg.node.rotation.z = -0.54 + elbowWrapProgress * 0.90;
+                    } else {
+                        // Upper segments curve inward (-segArc) when circular, and flatten (0 rad) when unbuckled
+                        seg.node.rotation.z = seg.closedBend * (1 - elbowWrapProgress);
+                    }
+                });
+
+                elbowRightSegments.forEach(seg => {
+                    if (seg.index === 0) {
+                        // Base hinge opens from circular tangent (+0.54 rad) outward to V-wall angle (-0.36 rad)
+                        seg.node.rotation.z = 0.54 - elbowWrapProgress * 0.90;
+                    } else {
+                        // Upper segments curve inward (+segArc) when circular, and flatten (0 rad) when unbuckled
+                        seg.node.rotation.z = seg.closedBend * (1 - elbowWrapProgress);
+                    }
+                });
+
+                const targetScaleX = isLeftElbow ? -1 : 1;
+                elbowRootGroup.scale.x += (targetScaleX - elbowRootGroup.scale.x) * 0.12;
+            }
+
+            // Smooth Body Arch Drape & Strap Extension Animations for Body Coil
+            if (currentCoilType === 'body' && bodyMatMesh && bodyMatOrigPos && bodyUnderMesh && bodyUnderOrigPos) {
+                const targetArch = isBodyArched ? 1 : 0;
+                bodyArchProgress += (targetArch - bodyArchProgress) * 0.08;
+
+                // Helper to curve a flat mat geometry into an ergonomic torso arch
+                const applyTorsoArch = (mesh, origArray) => {
+                    const pos = mesh.geometry.attributes.position;
+                    for (let i = 0; i < pos.count; i++) {
+                        const ox = origArray[i * 3];
+                        const oy = origArray[i * 3 + 1];
+                        const oz = origArray[i * 3 + 2];
+                        const normX = ox / 0.98;
+                        const archLift = Math.cos(normX * (Math.PI / 2)) * 0.28 * bodyArchProgress;
+                        pos.setXYZ(i, ox, oy + archLift, oz);
+                    }
+                    pos.needsUpdate = true;
+                    mesh.geometry.computeVertexNormals();
+                };
+
+                applyTorsoArch(bodyMatMesh, bodyMatOrigPos);
+                applyTorsoArch(bodyUnderMesh, bodyUnderOrigPos);
+
+                bodyMountedItems.forEach(item => {
+                    const normX = item.baseX / 0.98;
+                    const archLift = Math.cos(normX * (Math.PI / 2)) * 0.28 * bodyArchProgress;
+                    item.node.position.y = item.baseY + archLift;
+                    if (item.tilt) {
+                        const slope = -Math.sin(normX * (Math.PI / 2)) * (Math.PI / 2) * (0.28 / 0.98) * bodyArchProgress;
+                        item.node.rotation.z = slope;
+                    }
+                    if (item.isLoop) {
+                        item.node.scale.y = 1 + bodyArchProgress * 0.45;
+                    }
+                });
+
+                // Toggle Folded vs. Extended Velcro Straps
+                const targetStrap = isBodyStrapsExtended ? 1 : 0;
+                bodyStrapProgress += (targetStrap - bodyStrapProgress) * 0.12;
+                bodyFoldedStraps.forEach(f => {
+                    f.visible = bodyStrapProgress < 0.5;
+                });
+                bodyExtendedStraps.forEach(e => {
+                    e.mesh.visible = bodyStrapProgress > 0.08;
+                    e.mesh.scale.x = Math.max(0.05, bodyStrapProgress);
+                    e.mesh.position.x = e.side * (0.20 + 0.26 * bodyStrapProgress);
+                });
+            }
+
+            // Smooth Clamshell Hinge, Hand Slide-In & L/R Hand Swap Animations for Wrist Coil
+            if (currentCoilType === 'wrist' && wristLeftDoorPivot && wristRightDoorPivot && wristRootGroup) {
+                const targetWristAngle = isWristHingeOpen ? 0.42 : 0;
+                wristHingeAngle += (targetWristAngle - wristHingeAngle) * 0.08;
+                // Left door swings outward (-Y rotation) and Right door swings outward (+Y rotation) so they never intersect!
+                wristLeftDoorPivot.rotation.y = -wristHingeAngle;
+                wristRightDoorPivot.rotation.y = wristHingeAngle;
+
+                if (wristDummyHandGroup) {
+                    const targetHandSlide = isWristHandInserted ? 1 : 0;
+                    wristHandProgress += (targetHandSlide - wristHandProgress) * 0.08;
+                    wristDummyHandGroup.visible = wristHandProgress > 0.02;
+                    wristDummyHandGroup.position.z = 0.85 - wristHandProgress * 0.78;
+                }
+
+                const targetScaleX = isLeftWrist ? -1 : 1;
+                wristRootGroup.scale.x += (targetScaleX - wristRootGroup.scale.x) * 0.12;
+            }
+
+            // Smooth Lateral Track Slide & Swivel Cup Animations for Shoulder Coil
+            if (currentCoilType === 'shoulder' && shoulderPodGroup && shoulderCupSwivelGroup) {
+                const targetShoulderX = shoulderSlideSide * 0.36;
+                shoulderPodGroup.position.x += (targetShoulderX - shoulderPodGroup.position.x) * 0.08;
+
+                // Mirror cup orientation smoothly when slid to the opposite shoulder
+                const targetFlipY = shoulderSlideSide === 1 ? 0 : Math.PI;
+                const targetSwivelY = targetFlipY + (isShoulderSwiveled ? (shoulderSlideSide * 0.38) : 0);
+                shoulderSwivelAngle += (targetSwivelY - shoulderSwivelAngle) * 0.08;
+                shoulderCupSwivelGroup.rotation.y = shoulderSwivelAngle;
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
